@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Navigate,
-  Route,
-  BrowserRouter as Router,
-  Routes,
-} from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 
 // Layout components
 import Header from "./components/Header";
@@ -61,118 +56,101 @@ function App() {
   };
 
   return (
-    <Router>
-      <Routes>
-        {/* Public routes */}
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
+    <Routes>
+      {/* Public routes */}
+      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
 
-        {/* Protected routes with layout */}
-        <Route
-          path="/dashboard"
-          element={
-            <PrivateRoute>
-              <div className="flex h-screen bg-gray-100">
-                <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-                <div className="flex-1 flex flex-col overflow-hidden">
-                  <Header
-                    toggleSidebar={toggleSidebar}
-                    isLoggedIn={isLoggedIn}
-                  />
-                  <main className="flex-1 overflow-y-auto">
-                    <DashboardPage />
-                  </main>
-                </div>
+      {/* Protected routes with layout */}
+      <Route
+        path="/dashboard"
+        element={
+          <PrivateRoute>
+            <div className="flex h-screen bg-gray-100">
+              <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
+              <div className="flex-1 flex flex-col overflow-hidden">
+                <Header toggleSidebar={toggleSidebar} isLoggedIn={isLoggedIn} />
+                <main className="flex-1 overflow-y-auto">
+                  <DashboardPage />
+                </main>
               </div>
-            </PrivateRoute>
-          }
-        />
+            </div>
+          </PrivateRoute>
+        }
+      />
 
-        <Route
-          path="/api-keys"
-          element={
-            <PrivateRoute>
-              <div className="flex h-screen bg-gray-100">
-                <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-                <div className="flex-1 flex flex-col overflow-hidden">
-                  <Header
-                    toggleSidebar={toggleSidebar}
-                    isLoggedIn={isLoggedIn}
-                  />
-                  <main className="flex-1 overflow-y-auto">
-                    <ApiKeysPage />
-                  </main>
-                </div>
+      <Route
+        path="/api-keys"
+        element={
+          <PrivateRoute>
+            <div className="flex h-screen bg-gray-100">
+              <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
+              <div className="flex-1 flex flex-col overflow-hidden">
+                <Header toggleSidebar={toggleSidebar} isLoggedIn={isLoggedIn} />
+                <main className="flex-1 overflow-y-auto">
+                  <ApiKeysPage />
+                </main>
               </div>
-            </PrivateRoute>
-          }
-        />
+            </div>
+          </PrivateRoute>
+        }
+      />
 
-        <Route
-          path="/chat"
-          element={
-            <PrivateRoute>
-              <div className="flex h-screen bg-gray-100">
-                <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-                <div className="flex-1 flex flex-col overflow-hidden">
-                  <Header
-                    toggleSidebar={toggleSidebar}
-                    isLoggedIn={isLoggedIn}
-                  />
-                  <main className="flex-1 overflow-y-auto">
-                    <ChatPage />
-                  </main>
-                </div>
+      <Route
+        path="/chat"
+        element={
+          <PrivateRoute>
+            <div className="flex h-screen bg-gray-100">
+              <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
+              <div className="flex-1 flex flex-col overflow-hidden">
+                <Header toggleSidebar={toggleSidebar} isLoggedIn={isLoggedIn} />
+                <main className="flex-1 overflow-y-auto">
+                  <ChatPage />
+                </main>
               </div>
-            </PrivateRoute>
-          }
-        />
+            </div>
+          </PrivateRoute>
+        }
+      />
 
-        <Route
-          path="/usage"
-          element={
-            <PrivateRoute>
-              <div className="flex h-screen bg-gray-100">
-                <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-                <div className="flex-1 flex flex-col overflow-hidden">
-                  <Header
-                    toggleSidebar={toggleSidebar}
-                    isLoggedIn={isLoggedIn}
-                  />
-                  <main className="flex-1 overflow-y-auto">
-                    <UsagePage />
-                  </main>
-                </div>
+      <Route
+        path="/usage"
+        element={
+          <PrivateRoute>
+            <div className="flex h-screen bg-gray-100">
+              <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
+              <div className="flex-1 flex flex-col overflow-hidden">
+                <Header toggleSidebar={toggleSidebar} isLoggedIn={isLoggedIn} />
+                <main className="flex-1 overflow-y-auto">
+                  <UsagePage />
+                </main>
               </div>
-            </PrivateRoute>
-          }
-        />
+            </div>
+          </PrivateRoute>
+        }
+      />
 
-        <Route
-          path="/docs"
-          element={
-            <PrivateRoute>
-              <div className="flex h-screen bg-gray-100">
-                <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-                <div className="flex-1 flex flex-col overflow-hidden">
-                  <Header
-                    toggleSidebar={toggleSidebar}
-                    isLoggedIn={isLoggedIn}
-                  />
-                  <main className="flex-1 overflow-y-auto">
-                    <DocsPage />
-                  </main>
-                </div>
+      <Route
+        path="/docs"
+        element={
+          <PrivateRoute>
+            <div className="flex h-screen bg-gray-100">
+              <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
+              <div className="flex-1 flex flex-col overflow-hidden">
+                <Header toggleSidebar={toggleSidebar} isLoggedIn={isLoggedIn} />
+                <main className="flex-1 overflow-y-auto">
+                  <DocsPage />
+                </main>
               </div>
-            </PrivateRoute>
-          }
-        />
+            </div>
+          </PrivateRoute>
+        }
+      />
 
-        {/* Fallback for any other route */}
-        <Route path="*" element={<Navigate to="/" />} />
-      </Routes>
-    </Router>
+      {/* Fallback for any other route */}
+      <Route path="*" element={<Navigate to="/" />} />
+    </Routes>
   );
 }
 
