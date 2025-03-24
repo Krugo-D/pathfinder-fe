@@ -41,6 +41,37 @@ src/
     └── test-utils.tsx  # Common test utilities
 ```
 
+## Pre-commit Hooks
+
+We use Husky and lint-staged to enforce code quality and testing before commits:
+
+1. **Pre-commit hook**: Automatically runs tests related to changed files before allowing a commit
+2. **Commit message validation**: Ensures commit messages follow the conventional commit format
+
+This ensures that:
+- Tests are always run before code is committed
+- Only code that passes tests is committed
+- Commit messages are consistent and descriptive
+
+### Commit Message Format
+
+We follow the [Conventional Commits](https://www.conventionalcommits.org/) standard:
+
+```
+<type>(<optional scope>): <description>
+
+[optional body]
+
+[optional footer(s)]
+```
+
+Types include: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
+
+Examples:
+- `feat: add user authentication`
+- `fix(api): handle network errors properly`
+- `docs: update README with deployment instructions`
+
 ## Writing Tests
 
 We follow a TDD approach:
