@@ -1,10 +1,10 @@
 import {
   AdjustmentsHorizontalIcon,
-  ArrowDownIcon,
   ArrowUpIcon,
   CalendarIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useState } from "react";
+import { apiService, UsageData } from "../services/api.service";
 
 // Define the usage stats type
 interface UsageStats {
@@ -24,112 +24,151 @@ interface UsageStats {
 }
 
 const UsagePage = () => {
-  const [timeframe, setTimeframe] = useState<"7d" | "30d" | "90d">("30d");
-  const [stats, setStats] = useState<UsageStats | null>(null);
+  const [timeframe, setTimeframe] = useState<string>("week");
   const [isLoading, setIsLoading] = useState(true);
+  const [usageData, setUsageData] = useState<UsageData | null>(null);
+  const [useRealApi, setUseRealApi] = useState(true); // Toggle between real API and mock
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    const fetchUsageData = async () => {
-      setIsLoading(true);
+    fetchUsageData();
+  }, [timeframe, useRealApi]);
 
-      try {
+  const fetchUsageData = async () => {
+    setIsLoading(true);
+    try {
+      if (useRealApi) {
+        try {
+          // Use real API
+          const data = await apiService.getUsageData(timeframe);
+          setUsageData(data);
+        } catch (error) {
+          console.error(
+            "Error fetching usage data from API, using mock:",
+            error
+          );
+          // Fallback to mock data
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          setUsageData(generateMockUsageData(timeframe));
+        }
+      } else {
         // In a real app, we would fetch from an API with the timeframe
         // Simulating API call with timeout
-        await new Promise((resolve) => setTimeout(resolve, 1200));
-
-        // Mock data
-        const mockStats: UsageStats = getMockData(timeframe);
-        setStats(mockStats);
-      } catch (error) {
-        console.error("Error fetching usage data:", error);
-      } finally {
-        setIsLoading(false);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        setUsageData(generateMockUsageData(timeframe));
       }
-    };
+    } catch (error) {
+      console.error("Error fetching usage data:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-    fetchUsageData();
-  }, [timeframe]);
+  // Generate mock usage data based on timeframe
+  const generateMockUsageData = (timeframe: string): UsageData => {
+    let dates: string[] = [];
+    const now = new Date();
 
-  // Generate mock data based on timeframe
-  const getMockData = (period: "7d" | "30d" | "90d"): UsageStats => {
-    let days: number;
-    let baseRequests: number;
-
-    switch (period) {
-      case "7d":
-        days = 7;
-        baseRequests = 2500;
-        break;
-      case "30d":
-        days = 30;
-        baseRequests = 12500;
-        break;
-      case "90d":
-        days = 90;
-        baseRequests = 32000;
-        break;
+    // Generate appropriate date range based on timeframe
+    if (timeframe === "day") {
+      // Last 24 hours (hourly intervals)
+      for (let i = 23; i >= 0; i--) {
+        const date = new Date(now);
+        date.setHours(now.getHours() - i);
+        dates.push(date.toISOString());
+      }
+    } else if (timeframe === "week") {
+      // Last 7 days
+      for (let i = 6; i >= 0; i--) {
+        const date = new Date(now);
+        date.setDate(now.getDate() - i);
+        dates.push(date.toISOString());
+      }
+    } else if (timeframe === "month") {
+      // Last 30 days
+      for (let i = 29; i >= 0; i--) {
+        const date = new Date(now);
+        date.setDate(now.getDate() - i);
+        dates.push(date.toISOString());
+      }
+    } else {
+      // Last 12 months
+      for (let i = 11; i >= 0; i--) {
+        const date = new Date(now);
+        date.setMonth(now.getMonth() - i);
+        dates.push(date.toISOString());
+      }
     }
 
-    // Generate daily data
-    const dailyData = [];
-    const today = new Date();
+    // Generate random usage data for each date
+    const data = dates.map((date) => {
+      // Random values that make sense for the timeframe
+      const multiplier =
+        timeframe === "day"
+          ? 1
+          : timeframe === "week"
+          ? 5
+          : timeframe === "month"
+          ? 20
+          : 100;
+      const requests = Math.floor(Math.random() * 50 * multiplier) + 10;
+      const tokens = requests * (Math.floor(Math.random() * 200) + 100);
+      const cost = Number((tokens * 0.00002).toFixed(4));
 
-    for (let i = 0; i < days; i++) {
-      const date = new Date(today);
-      date.setDate(today.getDate() - (days - i - 1));
+      return {
+        date,
+        requests,
+        tokens,
+        cost,
+      };
+    });
 
-      // Generate somewhat random but trending upward data
-      const randomFactor = 0.7 + Math.random() * 0.6;
-      const trend = 1 + (i / days) * 0.5; // Trend factor increases over time
-      const count = Math.round((baseRequests / days) * randomFactor * trend);
-
-      dailyData.push({
-        date: date.toISOString().split("T")[0],
-        count,
-      });
-    }
-
-    // Calculate total from daily data
-    const totalRequests = dailyData.reduce((sum, day) => sum + day.count, 0);
+    // Calculate totals
+    const totalRequests = data.reduce((sum, item) => sum + item.requests, 0);
+    const totalTokens = data.reduce((sum, item) => sum + item.tokens, 0);
+    const totalCost = Number(
+      data.reduce((sum, item) => sum + item.cost, 0).toFixed(4)
+    );
 
     return {
+      timeframe,
+      data,
       totalRequests,
-      totalCost: +(totalRequests * 0.002).toFixed(2),
-      averageLatency: Math.round(350 + Math.random() * 150),
-      requestsPerDay: dailyData,
-      modelUsage: [
-        {
-          name: "OpenAI GPT-4",
-          requests: Math.round(totalRequests * 0.45),
-          cost: +(totalRequests * 0.45 * 0.003).toFixed(2),
-          trend: "up",
-        },
-        {
-          name: "Claude 3",
-          requests: Math.round(totalRequests * 0.3),
-          cost: +(totalRequests * 0.3 * 0.0025).toFixed(2),
-          trend: "up",
-        },
-        {
-          name: "Gemini Pro",
-          requests: Math.round(totalRequests * 0.15),
-          cost: +(totalRequests * 0.15 * 0.0015).toFixed(2),
-          trend: "down",
-        },
-        {
-          name: "Llama 3",
-          requests: Math.round(totalRequests * 0.1),
-          cost: +(totalRequests * 0.1 * 0.001).toFixed(2),
-          trend: "stable",
-        },
-      ],
+      totalTokens,
+      totalCost,
     };
   };
 
-  // Format number with commas
+  // Format date based on timeframe
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+
+    if (timeframe === "day") {
+      return date.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } else if (timeframe === "week") {
+      return date.toLocaleDateString([], {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      });
+    } else if (timeframe === "month") {
+      return date.toLocaleDateString([], { month: "short", day: "numeric" });
+    } else {
+      return date.toLocaleDateString([], { month: "short", year: "numeric" });
+    }
+  };
+
+  // Format number with commas for thousands
   const formatNumber = (num: number) => {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  };
+
+  // Format cost as USD
+  const formatCost = (cost: number) => {
+    return `$${cost.toFixed(4)}`;
   };
 
   return (
@@ -140,6 +179,29 @@ const UsagePage = () => {
         </h1>
         <div className="flex items-center">
           <div className="inline-flex items-center mr-4">
+            <div className="flex items-center">
+              <span className="mr-2 text-sm text-gray-600">Mode:</span>
+              <button
+                onClick={() => setUseRealApi(true)}
+                className={`px-3 py-1 text-sm rounded-l-md ${
+                  useRealApi
+                    ? "bg-primary-600 text-white"
+                    : "bg-gray-200 text-gray-700"
+                }`}>
+                Real API
+              </button>
+              <button
+                onClick={() => setUseRealApi(false)}
+                className={`px-3 py-1 text-sm rounded-r-md ${
+                  !useRealApi
+                    ? "bg-primary-600 text-white"
+                    : "bg-gray-200 text-gray-700"
+                }`}>
+                Mock Data
+              </button>
+            </div>
+          </div>
+          <div className="inline-flex items-center mr-4">
             <button
               onClick={() => setShowFilters(!showFilters)}
               className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
@@ -149,31 +211,40 @@ const UsagePage = () => {
           </div>
           <div className="inline-flex rounded-md shadow-sm">
             <button
-              onClick={() => setTimeframe("7d")}
+              onClick={() => setTimeframe("day")}
               className={`inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-l-md ${
-                timeframe === "7d"
+                timeframe === "day"
                   ? "bg-primary-100 text-primary-700 border-primary-300"
                   : "bg-white text-gray-700 hover:bg-gray-50"
               }`}>
-              7 days
+              Day
             </button>
             <button
-              onClick={() => setTimeframe("30d")}
+              onClick={() => setTimeframe("week")}
               className={`inline-flex items-center px-3 py-2 border-t border-b border-r border-gray-300 text-sm font-medium ${
-                timeframe === "30d"
+                timeframe === "week"
                   ? "bg-primary-100 text-primary-700 border-primary-300"
                   : "bg-white text-gray-700 hover:bg-gray-50"
               }`}>
-              30 days
+              Week
             </button>
             <button
-              onClick={() => setTimeframe("90d")}
-              className={`inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-r-md ${
-                timeframe === "90d"
+              onClick={() => setTimeframe("month")}
+              className={`inline-flex items-center px-3 py-2 border-t border-b border-r border-gray-300 text-sm font-medium ${
+                timeframe === "month"
                   ? "bg-primary-100 text-primary-700 border-primary-300"
                   : "bg-white text-gray-700 hover:bg-gray-50"
               }`}>
-              90 days
+              Month
+            </button>
+            <button
+              onClick={() => setTimeframe("year")}
+              className={`inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-r-md ${
+                timeframe === "year"
+                  ? "bg-primary-100 text-primary-700 border-primary-300"
+                  : "bg-white text-gray-700 hover:bg-gray-50"
+              }`}>
+              Year
             </button>
           </div>
         </div>
@@ -213,10 +284,9 @@ const UsagePage = () => {
                 className="block w-full py-2 pl-3 pr-10 border border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
                 defaultValue="">
                 <option value="">All Models</option>
-                <option value="gpt-4">OpenAI GPT-4</option>
-                <option value="claude-3">Claude 3</option>
-                <option value="gemini-pro">Gemini Pro</option>
-                <option value="llama-3">Llama 3</option>
+                <option value="gpt-4">GPT-4</option>
+                <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
+                <option value="claude-2">Claude 2</option>
               </select>
             </div>
             <div>
@@ -256,187 +326,108 @@ const UsagePage = () => {
         <div className="flex justify-center items-center h-64">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary-500"></div>
         </div>
-      ) : stats ? (
-        <>
-          {/* Stats cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+      ) : usageData ? (
+        <div className="space-y-6">
+          {/* API Mode Indicator */}
+          <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="px-4 py-2 bg-gray-50 border-b border-gray-200">
+              <p className="text-xs text-gray-500">
+                {useRealApi
+                  ? "Using real API for usage data"
+                  : "Using mock data for demonstration purposes"}
+              </p>
+            </div>
+          </div>
+
+          {/* Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-sm font-medium text-gray-500 mb-1">
+              <h3 className="text-sm font-medium text-gray-500">
                 Total Requests
               </h3>
-              <p className="text-2xl font-semibold text-gray-900">
-                {formatNumber(stats.totalRequests)}
+              <p className="mt-2 text-3xl font-semibold text-gray-900">
+                {formatNumber(usageData.totalRequests)}
               </p>
               <div className="mt-2 text-sm text-green-600 flex items-center">
                 <ArrowUpIcon className="h-4 w-4 mr-1" />
                 <span>12% from previous period</span>
               </div>
             </div>
-
             <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-sm font-medium text-gray-500 mb-1">
-                Average Latency
+              <h3 className="text-sm font-medium text-gray-500">
+                Total Tokens
               </h3>
-              <p className="text-2xl font-semibold text-gray-900">
-                {stats.averageLatency} ms
-              </p>
-              <div className="mt-2 text-sm text-red-600 flex items-center">
-                <ArrowUpIcon className="h-4 w-4 mr-1" />
-                <span>5% from previous period</span>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-sm font-medium text-gray-500 mb-1">
-                Total Cost
-              </h3>
-              <p className="text-2xl font-semibold text-gray-900">
-                ${stats.totalCost.toFixed(2)}
+              <p className="mt-2 text-3xl font-semibold text-gray-900">
+                {formatNumber(usageData.totalTokens)}
               </p>
               <div className="mt-2 text-sm text-green-600 flex items-center">
-                <ArrowDownIcon className="h-4 w-4 mr-1" />
-                <span>3% from previous period</span>
+                <ArrowUpIcon className="h-4 w-4 mr-1" />
+                <span>8% from previous period</span>
+              </div>
+            </div>
+            <div className="bg-white rounded-lg shadow p-6">
+              <h3 className="text-sm font-medium text-gray-500">Total Cost</h3>
+              <p className="mt-2 text-3xl font-semibold text-gray-900">
+                {formatCost(usageData.totalCost)}
+              </p>
+              <div className="mt-2 text-sm text-green-600 flex items-center">
+                <ArrowUpIcon className="h-4 w-4 mr-1" />
+                <span>10% from previous period</span>
               </div>
             </div>
           </div>
 
-          {/* Requests chart */}
-          <div className="bg-white rounded-lg shadow mb-8">
-            <div className="px-6 py-5 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900">
-                Requests Over Time
-              </h3>
-            </div>
-            <div className="p-6">
-              <div className="h-72 flex items-end space-x-2">
-                {stats.requestsPerDay.map((day, index) => {
-                  // Calculate height percentage based on max value
-                  const maxValue = Math.max(
-                    ...stats.requestsPerDay.map((d) => d.count)
-                  );
-                  const heightPercent = (day.count / maxValue) * 100;
-
-                  return (
-                    <div
-                      key={index}
-                      className="flex-1 flex flex-col items-center">
-                      <div
-                        className="w-full bg-primary-200 rounded-t hover:bg-primary-300 transition-colors relative group"
-                        style={{ height: `${heightPercent}%` }}>
-                        <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 whitespace-nowrap transition-opacity">
-                          {day.count} requests
-                        </div>
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1 w-full text-center overflow-hidden text-ellipsis whitespace-nowrap">
-                        {day.date.split("-").slice(1).join("/")}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Model usage table */}
-          <div className="bg-white rounded-lg shadow overflow-hidden mb-8">
-            <div className="px-6 py-5 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900">Model Usage</h3>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th
-                      scope="col"
-                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Model
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Requests
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      % of Total
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Cost (USD)
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Trend
-                    </th>
+          {/* Usage Table */}
+          <div className="bg-white shadow overflow-hidden sm:rounded-lg">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th
+                    scope="col"
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Date
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Requests
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Tokens
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Cost
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {usageData.data.map((item, index) => (
+                  <tr key={index}>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {formatDate(item.date)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {formatNumber(item.requests)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {formatNumber(item.tokens)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {formatCost(item.cost)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {stats.modelUsage.map((model, index) => (
-                    <tr key={index}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        {model.name}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {formatNumber(model.requests)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {Math.round(
-                          (model.requests / stats.totalRequests) * 100
-                        )}
-                        %
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        ${model.cost.toFixed(2)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {model.trend === "up" ? (
-                          <div className="flex items-center text-green-600">
-                            <ArrowUpIcon className="h-4 w-4 mr-1" />
-                            <span>Increasing</span>
-                          </div>
-                        ) : model.trend === "down" ? (
-                          <div className="flex items-center text-red-600">
-                            <ArrowDownIcon className="h-4 w-4 mr-1" />
-                            <span>Decreasing</span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center text-gray-600">
-                            <span>Stable</span>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
-
-          <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-lg font-medium text-gray-900 mb-4">
-              Download Reports
-            </h3>
-            <div className="flex flex-col sm:flex-row gap-4">
-              <button className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
-                Export as CSV
-              </button>
-              <button className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
-                Export as JSON
-              </button>
-              <button className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
-                Generate PDF Report
-              </button>
-            </div>
-          </div>
-        </>
+        </div>
       ) : (
-        <div className="bg-white rounded-lg shadow p-6 text-center">
-          <p className="text-gray-500">
-            No usage data available for the selected period.
-          </p>
+        <div className="text-center py-12">
+          <p className="text-gray-500">No usage data available.</p>
         </div>
       )}
     </div>

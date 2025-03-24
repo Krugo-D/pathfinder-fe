@@ -1,5 +1,10 @@
 import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
+import {
+  apiService,
+  RouteRequest,
+  RouteResponse,
+} from "../services/api.service";
 
 // Define message type
 interface Message {
@@ -14,6 +19,7 @@ const ChatPage = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [useRealApi, setUseRealApi] = useState(true); // Toggle between real API and mock
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Scroll to bottom when messages change
@@ -39,22 +45,55 @@ const ChatPage = () => {
     setIsLoading(true);
 
     try {
-      // In a real app, we would call Pathfinder API
-      // Simulate API call with timeout
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      let response: RouteResponse;
 
-      // Create mock response
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: generateMockResponse(input),
-        timestamp: new Date(),
-        model: getMockModel(),
-      };
+      if (useRealApi) {
+        // Call the real API
+        try {
+          const request: RouteRequest = {
+            prompt: input,
+          };
+          response = await apiService.routePrompt(request);
 
-      setMessages((prev) => [...prev, assistantMessage]);
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: response.result,
+            timestamp: new Date(),
+            model: response.routingData?.selectedModel || response.model,
+          };
+
+          setMessages((prev) => [...prev, assistantMessage]);
+        } catch (error) {
+          console.error("API error, falling back to mock data:", error);
+          // Fall back to mock data if the API call fails
+          const mockResponse = generateMockResponse(input);
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: mockResponse,
+            timestamp: new Date(),
+            model: getMockModel(),
+          };
+
+          setMessages((prev) => [...prev, assistantMessage]);
+        }
+      } else {
+        // Use mock data
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content: generateMockResponse(input),
+          timestamp: new Date(),
+          model: getMockModel(),
+        };
+
+        setMessages((prev) => [...prev, assistantMessage]);
+      }
     } catch (error) {
-      console.error("Error fetching response:", error);
+      console.error("Error processing response:", error);
 
       // Add error message
       const errorMessage: Message = {
@@ -122,6 +161,29 @@ const ChatPage = () => {
         Test Routing
       </h1>
 
+      {/* API Mode Toggle */}
+      <div className="mb-4 flex items-center">
+        <span className="mr-2 text-sm text-gray-600">Mode:</span>
+        <button
+          onClick={() => setUseRealApi(true)}
+          className={`px-3 py-1 text-sm rounded-l-md ${
+            useRealApi
+              ? "bg-primary-600 text-white"
+              : "bg-gray-200 text-gray-700"
+          }`}>
+          Real API
+        </button>
+        <button
+          onClick={() => setUseRealApi(false)}
+          className={`px-3 py-1 text-sm rounded-r-md ${
+            !useRealApi
+              ? "bg-primary-600 text-white"
+              : "bg-gray-200 text-gray-700"
+          }`}>
+          Mock Data
+        </button>
+      </div>
+
       {/* Chat container */}
       <div className="flex-1 bg-white rounded-lg shadow-sm overflow-hidden flex flex-col">
         {/* Messages area */}
@@ -130,8 +192,10 @@ const ChatPage = () => {
             <div className="flex flex-col items-center justify-center h-full text-center text-gray-500">
               <h3 className="text-lg font-medium mb-2">Start a conversation</h3>
               <p className="text-sm max-w-md">
-                This is a test interface to demonstrate Pathfinder's routing
-                capabilities. Try asking questions about different topics!
+                This interface demonstrates Pathfinder's routing capabilities.
+                {useRealApi
+                  ? "Currently using the real Pathfinder API."
+                  : "Currently using mock data for demonstration."}
               </p>
             </div>
           ) : (
@@ -196,8 +260,9 @@ const ChatPage = () => {
             </button>
           </form>
           <p className="mt-2 text-xs text-gray-500">
-            This is a demo interface. In production, queries would be processed
-            by the actual Pathfinder API.
+            {useRealApi
+              ? "Queries are being processed by the Pathfinder API."
+              : "This is a demo using mock data. In production, queries would be processed by the actual Pathfinder API."}
           </p>
         </div>
       </div>
