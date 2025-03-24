@@ -23,7 +23,7 @@ const HomePage = () => {
                 <div className="mt-5 max-w-md mx-auto sm:flex sm:justify-center md:mt-8">
                   <div className="rounded-md shadow">
                     <Link
-                      to="/signup"
+                      to="/login"
                       className="w-full flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 md:py-4 md:text-lg md:px-10">
                       Get started
                     </Link>
@@ -185,7 +185,7 @@ const HomePage = () => {
                   </span>
                 </p>
                 <Link
-                  to="/signup?plan=starter"
+                  to="/login?plan=starter"
                   className="mt-8 block w-full bg-gray-800 border border-gray-800 rounded-md py-2 text-sm font-semibold text-white text-center hover:bg-gray-900">
                   Get started
                 </Link>
@@ -240,7 +240,7 @@ const HomePage = () => {
                   </span>
                 </p>
                 <Link
-                  to="/signup?plan=pro"
+                  to="/login?plan=pro"
                   className="mt-8 block w-full bg-primary-600 border border-primary-600 rounded-md py-2 text-sm font-semibold text-white text-center hover:bg-primary-700">
                   Get started
                 </Link>
