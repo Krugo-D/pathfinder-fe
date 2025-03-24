@@ -89,6 +89,9 @@ npm run test:watch
 
 We follow a Test-Driven Development (TDD) approach. See [TESTING.md](./TESTING.md) for detailed information about our testing strategy and how to write tests.
 
+## Testing Pre-commit Hooks
+This line was added to test the pre-commit hooks functionality.
+
 ## Deployment
 
 The application is deployed using Vercel with continuous integration:
