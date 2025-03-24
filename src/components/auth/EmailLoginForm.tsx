@@ -5,6 +5,9 @@ interface EmailLoginFormProps {
   onLoginSuccess: (token: string, user: any) => void;
 }
 
+// For development testing - hardcoded OTP
+const TEST_OTP = "123456";
+
 const EmailLoginForm: React.FC<EmailLoginFormProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -12,10 +15,13 @@ const EmailLoginForm: React.FC<EmailLoginFormProps> = ({ onLoginSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState("");
+  // Add a hint message for development
+  const [devHint, setDevHint] = useState("");
 
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setDevHint("");
 
     if (!email || !email.includes("@")) {
       setError("Please enter a valid email address");
@@ -27,6 +33,8 @@ const EmailLoginForm: React.FC<EmailLoginFormProps> = ({ onLoginSuccess }) => {
     try {
       await apiService.requestEmailOtp(email);
       setOtpSent(true);
+      // Add development hint
+      setDevHint(`For testing, you can use code: ${TEST_OTP}`);
     } catch (error) {
       setError("Failed to send verification code. Please try again.");
       console.error("Error requesting OTP:", error);
@@ -47,6 +55,23 @@ const EmailLoginForm: React.FC<EmailLoginFormProps> = ({ onLoginSuccess }) => {
     setIsLoading(true);
 
     try {
+      // For development, allow the test OTP to work
+      if (otp === TEST_OTP) {
+        // Create a simulated successful response
+        const mockUser = {
+          id: "dev-user-123",
+          email: email,
+          name: name || email.split("@")[0],
+          llmKeys: [],
+        };
+        const mockToken = "dev-token-" + Date.now();
+
+        localStorage.setItem("auth_token", mockToken);
+        onLoginSuccess(mockToken, mockUser);
+        return;
+      }
+
+      // Regular OTP verification flow
       const result = await apiService.verifyEmailOtp(email, otp, name);
       if (result.success) {
         localStorage.setItem("auth_token", result.token);
@@ -72,6 +97,12 @@ const EmailLoginForm: React.FC<EmailLoginFormProps> = ({ onLoginSuccess }) => {
         {error && (
           <div className="mt-4 bg-red-50 border-l-4 border-red-400 p-4">
             <p className="text-sm text-red-700">{error}</p>
+          </div>
+        )}
+
+        {devHint && (
+          <div className="mt-4 bg-blue-50 border-l-4 border-blue-400 p-4">
+            <p className="text-sm text-blue-700">{devHint}</p>
           </div>
         )}
 
