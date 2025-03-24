@@ -56,45 +56,6 @@ class ApiService {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
-  // User Authentication Methods
-  async loginWithGoogle(): Promise<User> {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/auth/google/url`);
-      const { url } = response.data;
-
-      // Open Google OAuth in a popup
-      const width = 500;
-      const height = 600;
-      const left = window.screenX + (window.outerWidth - width) / 2;
-      const top = window.screenY + (window.outerHeight - height) / 2;
-      const popup = window.open(
-        url,
-        "googleAuth",
-        `width=${width},height=${height},left=${left},top=${top}`
-      );
-
-      return new Promise((resolve, reject) => {
-        window.addEventListener("message", async (event) => {
-          if (event.origin !== window.location.origin) return;
-          if (event.data.type === "auth_success") {
-            popup?.close();
-            const { token } = event.data;
-            localStorage.setItem("auth_token", token);
-            const user = await this.getCurrentUser();
-            resolve(user);
-          }
-          if (event.data.type === "auth_error") {
-            popup?.close();
-            reject(new Error(event.data.error));
-          }
-        });
-      });
-    } catch (error) {
-      this.handleError(error);
-      throw error;
-    }
-  }
-
   // Email OTP Authentication
   async requestEmailOtp(email: string): Promise<{ success: boolean }> {
     try {
@@ -122,11 +83,14 @@ class ApiService {
     message?: string;
   }> {
     try {
-      const response = await axios.post(`${API_BASE_URL}/auth/email/verify`, {
-        email,
-        otp,
-        name,
-      });
+      const response = await axios.post(
+        `${API_BASE_URL}/auth/email/verify-otp`,
+        {
+          email,
+          otp,
+          name,
+        }
+      );
       return response.data;
     } catch (error) {
       this.handleError(error);
