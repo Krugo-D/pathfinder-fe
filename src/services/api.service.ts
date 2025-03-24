@@ -11,6 +11,7 @@ export interface RouteRequest {
     maxTokens?: number;
     temperature?: number;
     stream?: boolean;
+    preferredProvider?: string;
   };
 }
 
@@ -30,32 +31,138 @@ export interface RouteResponse {
   };
 }
 
-export interface ApiKey {
+export interface UserLLMKey {
   id: string;
-  name: string;
-  key: string;
+  provider: "openai" | "anthropic" | "google";
+  isConfigured: boolean;
   created: string;
   lastUsed: string | null;
-  status: "active" | "revoked";
 }
 
-export interface UsageData {
-  timeframe: string;
-  data: {
-    date: string;
-    requests: number;
-    tokens: number;
-    cost: number;
-  }[];
-  totalRequests: number;
-  totalTokens: number;
-  totalCost: number;
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  picture?: string;
+  llmKeys: UserLLMKey[];
+  preferredProvider?: string;
 }
 
 class ApiService {
+  private user: User | null = null;
+
   private getAuthHeader() {
     const token = localStorage.getItem("auth_token");
     return token ? { Authorization: `Bearer ${token}` } : {};
+  }
+
+  // User Authentication Methods
+  async loginWithGoogle(): Promise<User> {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/auth/google/url`);
+      const { url } = response.data;
+
+      // Open Google OAuth in a popup
+      const width = 500;
+      const height = 600;
+      const left = window.screenX + (window.outerWidth - width) / 2;
+      const top = window.screenY + (window.outerHeight - height) / 2;
+      const popup = window.open(
+        url,
+        "googleAuth",
+        `width=${width},height=${height},left=${left},top=${top}`
+      );
+
+      return new Promise((resolve, reject) => {
+        window.addEventListener("message", async (event) => {
+          if (event.origin !== window.location.origin) return;
+          if (event.data.type === "auth_success") {
+            popup?.close();
+            const { token } = event.data;
+            localStorage.setItem("auth_token", token);
+            const user = await this.getCurrentUser();
+            resolve(user);
+          }
+          if (event.data.type === "auth_error") {
+            popup?.close();
+            reject(new Error(event.data.error));
+          }
+        });
+      });
+    } catch (error) {
+      this.handleError(error);
+      throw error;
+    }
+  }
+
+  async getCurrentUser(): Promise<User> {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/auth/user`, {
+        headers: this.getAuthHeader(),
+      });
+      this.user = response.data;
+      return response.data;
+    } catch (error) {
+      this.handleError(error);
+      throw error;
+    }
+  }
+
+  async logout(): Promise<void> {
+    localStorage.removeItem("auth_token");
+    this.user = null;
+    window.location.href = "/login";
+  }
+
+  // LLM Key Management
+  async addLLMKey(provider: string, key: string): Promise<UserLLMKey> {
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/user/llm-keys`,
+        { provider, key },
+        { headers: this.getAuthHeader() }
+      );
+      return response.data;
+    } catch (error) {
+      this.handleError(error);
+      throw error;
+    }
+  }
+
+  async deleteLLMKey(keyId: string): Promise<void> {
+    try {
+      await axios.delete(`${API_BASE_URL}/user/llm-keys/${keyId}`, {
+        headers: this.getAuthHeader(),
+      });
+    } catch (error) {
+      this.handleError(error);
+      throw error;
+    }
+  }
+
+  async updatePreferredProvider(provider: string): Promise<void> {
+    try {
+      await axios.put(
+        `${API_BASE_URL}/user/preferred-provider`,
+        { provider },
+        { headers: this.getAuthHeader() }
+      );
+    } catch (error) {
+      this.handleError(error);
+      throw error;
+    }
+  }
+
+  async getUserProviders(): Promise<UserLLMKey[]> {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/user/llm-keys`, {
+        headers: this.getAuthHeader(),
+      });
+      return response.data;
+    } catch (error) {
+      this.handleError(error);
+      throw error;
+    }
   }
 
   // Route a prompt to the appropriate model
@@ -71,71 +178,13 @@ class ApiService {
     }
   }
 
-  // Get all API keys for the current user
-  async getApiKeys(): Promise<ApiKey[]> {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api-keys`, {
-        headers: this.getAuthHeader(),
-      });
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-      throw error;
-    }
-  }
-
-  // Create a new API key
-  async createApiKey(name: string): Promise<ApiKey> {
-    try {
-      const response = await axios.post(
-        `${API_BASE_URL}/api-keys`,
-        { name },
-        { headers: this.getAuthHeader() }
-      );
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-      throw error;
-    }
-  }
-
-  // Delete an API key
-  async deleteApiKey(keyId: string): Promise<void> {
-    try {
-      await axios.delete(`${API_BASE_URL}/api-keys/${keyId}`, {
-        headers: this.getAuthHeader(),
-      });
-    } catch (error) {
-      this.handleError(error);
-      throw error;
-    }
-  }
-
-  // Get usage data for the current user
-  async getUsageData(timeframe: string = "week"): Promise<UsageData> {
-    try {
-      const response = await axios.get(
-        `${API_BASE_URL}/usage?timeframe=${timeframe}`,
-        { headers: this.getAuthHeader() }
-      );
-      return response.data;
-    } catch (error) {
-      this.handleError(error);
-      throw error;
-    }
-  }
-
   // Handle common API errors
   private handleError(error: any) {
     if (axios.isAxiosError(error)) {
-      // Handle unauthorized errors (401)
       if (error.response?.status === 401) {
         localStorage.removeItem("auth_token");
-        // Redirect to login page in a real app
         window.location.href = "/login";
       }
-
-      // Log all API errors
       console.error("API Error:", error.response?.data || error.message);
     } else {
       console.error("Unexpected error:", error);

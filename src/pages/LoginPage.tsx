@@ -1,5 +1,6 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { apiService } from "../services/api.service";
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
@@ -13,6 +14,14 @@ const LoginPage = () => {
 
   // Get redirect path from location state or default to dashboard
   const from = location.state?.from?.pathname || "/dashboard";
+
+  useEffect(() => {
+    // Check if user is already logged in
+    const token = localStorage.getItem("auth_token");
+    if (token) {
+      navigate("/chat");
+    }
+  }, [navigate]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -46,13 +55,13 @@ const LoginPage = () => {
     }
   };
 
-  const handleGoogleLogin = () => {
-    // In a real app, we would redirect to Google OAuth
-    console.log("Redirecting to Google login...");
-
-    // Simulate success for demo
-    localStorage.setItem("auth_token", "google_auth_token_123");
-    navigate(from, { replace: true });
+  const handleGoogleLogin = async () => {
+    try {
+      await apiService.loginWithGoogle();
+      navigate("/chat");
+    } catch (error) {
+      console.error("Login failed:", error);
+    }
   };
 
   return (

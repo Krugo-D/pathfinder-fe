@@ -1,9 +1,12 @@
 import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   apiService,
   RouteRequest,
   RouteResponse,
+  User,
+  UserLLMKey,
 } from "../services/api.service";
 
 // Define message type
@@ -19,8 +22,46 @@ const ChatPage = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [useRealApi, setUseRealApi] = useState(true); // Toggle between real API and mock
+  const [useRealApi, setUseRealApi] = useState(true);
+  const [providers, setProviders] = useState<UserLLMKey[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [preferredProvider, setPreferredProvider] = useState<string>("");
+  const [isAddingKey, setIsAddingKey] = useState(false);
+  const [newProvider, setNewProvider] = useState<string>("openai");
+  const [newKey, setNewKey] = useState<string>("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+
+  // Load user data on component mount
+  useEffect(() => {
+    const loadUserData = async () => {
+      try {
+        // Check if user is authenticated
+        const token = localStorage.getItem("auth_token");
+        if (!token) {
+          navigate("/login");
+          return;
+        }
+
+        const userData = await apiService.getCurrentUser();
+        setUser(userData);
+
+        // Get user's configured providers
+        const userProviders = await apiService.getUserProviders();
+        setProviders(userProviders);
+
+        // Set preferred provider if user has one
+        if (userData.preferredProvider) {
+          setPreferredProvider(userData.preferredProvider);
+        }
+      } catch (error) {
+        console.error("Error loading user data:", error);
+        navigate("/login");
+      }
+    };
+
+    loadUserData();
+  }, [navigate]);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -52,6 +93,9 @@ const ChatPage = () => {
         try {
           const request: RouteRequest = {
             prompt: input,
+            options: {
+              preferredProvider: preferredProvider || undefined,
+            },
           };
           response = await apiService.routePrompt(request);
 
@@ -110,6 +154,54 @@ const ChatPage = () => {
     }
   };
 
+  // Handle adding a new API key
+  const handleAddKey = async () => {
+    if (!newProvider || !newKey) return;
+
+    try {
+      setIsLoading(true);
+      await apiService.addLLMKey(newProvider, newKey);
+
+      // Refresh the providers list
+      const updatedProviders = await apiService.getUserProviders();
+      setProviders(updatedProviders);
+
+      // Reset form
+      setNewKey("");
+      setIsAddingKey(false);
+    } catch (error) {
+      console.error("Error adding API key:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Handle removing an API key
+  const handleRemoveKey = async (keyId: string) => {
+    try {
+      setIsLoading(true);
+      await apiService.deleteLLMKey(keyId);
+
+      // Refresh the providers list
+      const updatedProviders = await apiService.getUserProviders();
+      setProviders(updatedProviders);
+    } catch (error) {
+      console.error("Error removing API key:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Handle updating preferred provider
+  const handleUpdatePreferred = async (provider: string) => {
+    try {
+      setPreferredProvider(provider);
+      await apiService.updatePreferredProvider(provider);
+    } catch (error) {
+      console.error("Error updating preferred provider:", error);
+    }
+  };
+
   // Generate a mock response based on the user input
   const generateMockResponse = (userInput: string): string => {
     const lowercaseInput = userInput.toLowerCase();
@@ -157,9 +249,27 @@ const ChatPage = () => {
 
   return (
     <div className="container mx-auto px-4 py-6 max-w-4xl h-full flex flex-col">
-      <h1 className="text-2xl font-semibold text-gray-900 mb-6">
-        Test Routing
-      </h1>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-semibold text-gray-900">Test Routing</h1>
+
+        {user && (
+          <div className="flex items-center">
+            {user.picture && (
+              <img
+                src={user.picture}
+                alt={user.name}
+                className="w-8 h-8 rounded-full mr-2"
+              />
+            )}
+            <span className="text-sm text-gray-700">{user.name}</span>
+            <button
+              onClick={() => apiService.logout()}
+              className="ml-4 text-sm text-gray-600 hover:text-gray-900">
+              Logout
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* API Mode Toggle */}
       <div className="mb-4 flex items-center">
@@ -183,6 +293,117 @@ const ChatPage = () => {
           Mock Data
         </button>
       </div>
+
+      {/* LLM Configuration */}
+      {useRealApi && (
+        <div className="mb-6 p-4 bg-gray-50 rounded-lg">
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="text-lg font-medium">LLM Configuration</h2>
+            {!isAddingKey && (
+              <button
+                onClick={() => setIsAddingKey(true)}
+                className="px-3 py-1 text-sm bg-primary-600 text-white rounded-md">
+                Add API Key
+              </button>
+            )}
+          </div>
+
+          {/* API Key Form */}
+          {isAddingKey && (
+            <div className="mb-4 p-3 border border-gray-200 rounded-md">
+              <h3 className="text-md font-medium mb-2">Add New API Key</h3>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Provider
+                  </label>
+                  <select
+                    value={newProvider}
+                    onChange={(e) => setNewProvider(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500">
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="google">Google</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    API Key
+                  </label>
+                  <input
+                    type="password"
+                    value={newKey}
+                    onChange={(e) => setNewKey(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500"
+                    placeholder="Enter API key..."
+                  />
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={handleAddKey}
+                    disabled={!newKey || isLoading}
+                    className="px-4 py-2 bg-primary-600 text-white rounded-md disabled:opacity-50">
+                    Save
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsAddingKey(false);
+                      setNewKey("");
+                    }}
+                    className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Configured Providers */}
+          <div>
+            <h3 className="text-md font-medium mb-2">Your Providers</h3>
+            {providers.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                No API keys configured yet. Add one to get started.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {providers.map((provider) => (
+                  <div
+                    key={provider.id}
+                    className="flex justify-between items-center p-2 border border-gray-200 rounded-md">
+                    <div>
+                      <span className="font-medium capitalize">
+                        {provider.provider}
+                      </span>
+                      <span className="ml-2 text-xs text-gray-500">
+                        Added: {new Date(provider.created).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <div className="flex space-x-2">
+                      <button
+                        onClick={() => handleUpdatePreferred(provider.provider)}
+                        className={`px-2 py-1 text-xs rounded ${
+                          preferredProvider === provider.provider
+                            ? "bg-green-100 text-green-800"
+                            : "bg-gray-100 text-gray-800"
+                        }`}>
+                        {preferredProvider === provider.provider
+                          ? "Preferred"
+                          : "Set Preferred"}
+                      </button>
+                      <button
+                        onClick={() => handleRemoveKey(provider.id)}
+                        className="px-2 py-1 text-xs bg-red-100 text-red-800 rounded">
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Chat container */}
       <div className="flex-1 bg-white rounded-lg shadow-sm overflow-hidden flex flex-col">
