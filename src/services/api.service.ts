@@ -1,11 +1,7 @@
 import axios from "axios";
 
-// Define the base URL for API requests
-// This should be configured from environment variables in a real app
-const API_BASE_URL =
-  import.meta.env.MODE === "production"
-    ? "https://api.pathfinder.ai" // Production API URL
-    : "http://localhost:3000"; // Development API URL
+// Define the base URL for API requests from environment variables
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 // Type definitions
 export interface RouteRequest {
