@@ -95,6 +95,45 @@ class ApiService {
     }
   }
 
+  // Email OTP Authentication
+  async requestEmailOtp(email: string): Promise<{ success: boolean }> {
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/auth/email/request-otp`,
+        {
+          email,
+        }
+      );
+      return response.data;
+    } catch (error) {
+      this.handleError(error);
+      throw error;
+    }
+  }
+
+  async verifyEmailOtp(
+    email: string,
+    otp: string,
+    name?: string
+  ): Promise<{
+    success: boolean;
+    token?: string;
+    user?: User;
+    message?: string;
+  }> {
+    try {
+      const response = await axios.post(`${API_BASE_URL}/auth/email/verify`, {
+        email,
+        otp,
+        name,
+      });
+      return response.data;
+    } catch (error) {
+      this.handleError(error);
+      throw error;
+    }
+  }
+
   async getCurrentUser(): Promise<User> {
     try {
       const response = await axios.get(`${API_BASE_URL}/auth/user`, {
