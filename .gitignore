@@ -42,4 +42,10 @@ coverage
 
 # Compiled JavaScript files from TypeScript
 src/**/*.js
-src/**/*.js.map 
+src/**/*.js.map
+
+# Build output
+dist/
+build/
+out/
+.next/ 
