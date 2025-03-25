@@ -31,7 +31,7 @@ const LoginPage = () => {
           </h2>
         </Link>
         <h2 className="mt-6 text-center text-2xl font-bold text-gray-900">
-          Sign in with your email
+          Sign in to your account
         </h2>
       </div>
 
