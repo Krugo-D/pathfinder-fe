@@ -23,21 +23,32 @@ const EmailLoginForm: React.FC<EmailLoginFormProps> = ({ onLoginSuccess }) => {
     setIsLoading(true);
 
     try {
+      console.log("Attempting login with email:", email);
       // Use the new simpleLogin method to authenticate with the backend
       const result = await apiService.simpleLogin(email, name);
 
       if (result.success && result.token) {
+        console.log("Login successful");
         // Store token in localStorage
         localStorage.setItem("auth_token", result.token);
 
         // Call the success callback with user info
         onLoginSuccess(result.token, result.user);
       } else {
+        console.error("Login failed with result:", result);
         setError(result.message || "Failed to sign in. Please try again.");
       }
     } catch (error) {
-      setError("Failed to sign in. Please try again.");
-      console.error("Error signing in:", error);
+      console.error("Login error:", error);
+      if (error.response && error.response.data) {
+        setError(
+          `Error: ${error.response.data.message || error.response.data}`
+        );
+      } else {
+        setError(
+          "Failed to sign in. Please check your connection and try again."
+        );
+      }
     } finally {
       setIsLoading(false);
     }
