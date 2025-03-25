@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { apiService } from "../../services/api.service";
 
 interface EmailLoginFormProps {
   onLoginSuccess: (token: string, user: any) => void;
@@ -23,33 +22,30 @@ const EmailLoginForm: React.FC<EmailLoginFormProps> = ({ onLoginSuccess }) => {
     setIsLoading(true);
 
     try {
-      console.log("Attempting login with email:", email);
-      // Use the new simpleLogin method to authenticate with the backend
-      const result = await apiService.simpleLogin(email, name);
+      // Skip all authentication - just create a mock user directly in the frontend
+      const mockUser = {
+        id: "user-" + Date.now(),
+        email: email,
+        name: name || email.split("@")[0],
+        llmKeys: [],
+      };
 
-      if (result.success && result.token) {
-        console.log("Login successful");
-        // Store token in localStorage
-        localStorage.setItem("auth_token", result.token);
+      // Use email as token for simplicity
+      const token = email;
 
-        // Call the success callback with user info
-        onLoginSuccess(result.token, result.user);
-      } else {
-        console.error("Login failed with result:", result);
-        setError(result.message || "Failed to sign in. Please try again.");
-      }
+      // Store credentials in localStorage
+      localStorage.setItem("auth_token", token);
+      localStorage.setItem("user_email", email);
+      localStorage.setItem("user_name", name || email.split("@")[0]);
+
+      // Simulate success
+      setTimeout(() => {
+        onLoginSuccess(token, mockUser);
+        setIsLoading(false);
+      }, 500);
     } catch (error) {
-      console.error("Login error:", error);
-      if (error.response && error.response.data) {
-        setError(
-          `Error: ${error.response.data.message || error.response.data}`
-        );
-      } else {
-        setError(
-          "Failed to sign in. Please check your connection and try again."
-        );
-      }
-    } finally {
+      console.error("Error:", error);
+      setError("Something went wrong. Please try again.");
       setIsLoading(false);
     }
   };

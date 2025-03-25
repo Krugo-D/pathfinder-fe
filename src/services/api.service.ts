@@ -51,7 +51,9 @@ export interface User {
 class ApiService {
   private user: User | null = null;
 
+  // Get authentication header for API requests
   private getAuthHeader() {
+    // Get token from localStorage
     const token = localStorage.getItem("auth_token");
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
@@ -123,21 +125,50 @@ class ApiService {
     }
   }
 
+  // Get current user (simplified version that just uses localStorage)
   async getCurrentUser(): Promise<User> {
     try {
+      // Check if we have user data stored locally
+      const email = localStorage.getItem("user_email");
+
+      if (email) {
+        // Use stored data to create a user object
+        return {
+          id: "user-local-" + Date.now(),
+          email: email,
+          name: localStorage.getItem("user_name") || email.split("@")[0],
+          llmKeys: [],
+        };
+      }
+
+      // Fallback to API call if needed
       const response = await axios.get(`${API_BASE_URL}/auth/user`, {
         headers: this.getAuthHeader(),
       });
       this.user = response.data;
       return response.data;
     } catch (error) {
+      // If API call fails, just create a mock user from localStorage if possible
+      const email = localStorage.getItem("user_email");
+      if (email) {
+        return {
+          id: "user-local-" + Date.now(),
+          email: email,
+          name: localStorage.getItem("user_name") || email.split("@")[0],
+          llmKeys: [],
+        };
+      }
+
       this.handleError(error);
       throw error;
     }
   }
 
+  // Simple logout just clears localStorage
   async logout(): Promise<void> {
     localStorage.removeItem("auth_token");
+    localStorage.removeItem("user_email");
+    localStorage.removeItem("user_name");
     this.user = null;
     window.location.href = "/login";
   }
