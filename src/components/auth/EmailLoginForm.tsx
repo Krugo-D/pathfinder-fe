@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiService } from "../../services/api.service";
 
 interface EmailLoginFormProps {
   onLoginSuccess: (token: string, user: any) => void;
@@ -22,21 +23,18 @@ const EmailLoginForm: React.FC<EmailLoginFormProps> = ({ onLoginSuccess }) => {
     setIsLoading(true);
 
     try {
-      // Create a simulated successful response for now
-      // In production, this would call the actual API
-      const mockUser = {
-        id: "user-" + Date.now(),
-        email: email,
-        name: name || email.split("@")[0],
-        llmKeys: [],
-      };
-      const mockToken = "token-" + Date.now();
+      // Use the new simpleLogin method to authenticate with the backend
+      const result = await apiService.simpleLogin(email, name);
 
-      // Store token in localStorage
-      localStorage.setItem("auth_token", mockToken);
+      if (result.success && result.token) {
+        // Store token in localStorage
+        localStorage.setItem("auth_token", result.token);
 
-      // Call the success callback with user info
-      onLoginSuccess(mockToken, mockUser);
+        // Call the success callback with user info
+        onLoginSuccess(result.token, result.user);
+      } else {
+        setError(result.message || "Failed to sign in. Please try again.");
+      }
     } catch (error) {
       setError("Failed to sign in. Please try again.");
       console.error("Error signing in:", error);

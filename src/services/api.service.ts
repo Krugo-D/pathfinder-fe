@@ -56,6 +56,31 @@ class ApiService {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
+  // Simple Login (No OTP)
+  async simpleLogin(
+    email: string,
+    name?: string
+  ): Promise<{
+    success: boolean;
+    token?: string;
+    user?: User;
+    message?: string;
+  }> {
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/auth/email/simple-login`,
+        {
+          email,
+          name,
+        }
+      );
+      return response.data;
+    } catch (error) {
+      this.handleError(error);
+      throw error;
+    }
+  }
+
   // Email OTP Authentication
   async requestEmailOtp(email: string): Promise<{ success: boolean }> {
     try {
