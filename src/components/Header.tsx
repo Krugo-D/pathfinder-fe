@@ -1,11 +1,11 @@
 import {
-  ArrowRightOnRectangleIcon,
-  Bars3Icon,
-  BellIcon,
-  Cog6ToothIcon,
-  UserCircleIcon,
+    ArrowRightOnRectangleIcon,
+    Bars3Icon,
+    BellIcon,
+    Cog6ToothIcon,
+    UserCircleIcon,
 } from "@heroicons/react/24/outline";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 interface HeaderProps {
@@ -16,10 +16,26 @@ interface HeaderProps {
 const Header = ({ toggleSidebar, isLoggedIn }: HeaderProps) => {
   const [showDropdown, setShowDropdown] = useState(false);
   const navigate = useNavigate();
+  const [userName, setUserName] = useState<string>('');
+
+  // Get user info from localStorage on component mount
+  useEffect(() => {
+    const storedName = localStorage.getItem("user_name");
+    const storedEmail = localStorage.getItem("user_email");
+    if (storedName) {
+      setUserName(storedName);
+    } else if (storedEmail) {
+      // Use the part before @ as name if no name is set
+      setUserName(storedEmail.split('@')[0]);
+    }
+  }, []);
 
   const handleLogout = () => {
-    // Clear auth token
+    // Clear auth token and user email for simplified auth
     localStorage.removeItem("auth_token");
+    localStorage.removeItem("user_email");
+    localStorage.removeItem("user_name");
+    localStorage.removeItem("preferred_provider");
 
     // Redirect to home page
     navigate("/");
@@ -70,6 +86,11 @@ const Header = ({ toggleSidebar, isLoggedIn }: HeaderProps) => {
                       className="h-8 w-8 text-gray-500"
                       aria-hidden="true"
                     />
+                    {userName && (
+                      <span className="ml-2 text-sm font-medium text-gray-700 hidden md:block">
+                        {userName}
+                      </span>
+                    )}
                   </button>
                 </div>
 

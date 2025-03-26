@@ -17,8 +17,10 @@ import UsagePage from "./pages/UsagePage";
 
 // Authentication guard
 const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
-  // Check if user is authenticated
-  const isAuthenticated = localStorage.getItem("auth_token") !== null;
+  // Check if user is authenticated - either by token or by email in our simplified auth
+  const isAuthenticated = 
+    localStorage.getItem("auth_token") !== null || 
+    localStorage.getItem("user_email") !== null;
 
   // If not authenticated, redirect to login
   if (!isAuthenticated) {
@@ -34,14 +36,16 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
-    // Check if user is logged in on mount
+    // Check if user is logged in on mount - either by token or email
     const token = localStorage.getItem("auth_token");
-    setIsLoggedIn(token !== null);
+    const email = localStorage.getItem("user_email");
+    setIsLoggedIn(token !== null || email !== null);
 
     // Listen for storage events (for when another tab logs in/out)
     const handleStorageChange = () => {
       const token = localStorage.getItem("auth_token");
-      setIsLoggedIn(token !== null);
+      const email = localStorage.getItem("user_email");
+      setIsLoggedIn(token !== null || email !== null);
     };
 
     window.addEventListener("storage", handleStorageChange);
