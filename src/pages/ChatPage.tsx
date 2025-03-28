@@ -188,11 +188,11 @@ const ChatPage = () => {
     };
     setMessages((prev) => [...prev, routingMessage]);
     
-    // Step 2: Delay to simulate routing
+    // Step 2: Delay to simulate routing analysis
     await new Promise(resolve => setTimeout(resolve, 1200));
     
-    // Step 3: Show selected model
-    const selectedModel = getMockModel();
+    // Step 3: Check for available API keys and determine the best model
+    const selectedModel = determineOptimalModel(userInput);
     const routedMessage: Message = {
       id: "routed-" + Date.now(),
       role: "assistant",
@@ -227,6 +227,109 @@ const ChatPage = () => {
     };
     
     setMessages((prev) => prev.filter(m => m.id !== typingMessage.id).concat(finalMessage));
+  };
+
+  // Determine the optimal model based on available keys and query content
+  const determineOptimalModel = (query: string): string => {
+    // First check if user has a preferred provider
+    if (preferredProvider) {
+      switch(preferredProvider) {
+        case "openai": return "OpenAI GPT-4";
+        case "anthropic": return "Claude 3";
+        case "google": return "Gemini Pro";
+        case "huggingface": return "Hugging Face Mistral";
+      }
+    }
+    
+    // Then check if user has any API keys configured
+    if (providers.length > 0) {
+      // Look for the first configured key
+      const availableProviders = providers.map(p => p.provider);
+      
+      // If user has multiple keys, simulate intelligent routing
+      if (availableProviders.length > 1) {
+        // Perform content-based routing
+        return determineModelByContent(query, availableProviders);
+      } 
+      // If only one provider is available, use it
+      else if (availableProviders.length === 1) {
+        switch(availableProviders[0]) {
+          case "openai": return "OpenAI GPT-4";
+          case "anthropic": return "Claude 3";
+          case "google": return "Gemini Pro";
+          case "huggingface": return "Hugging Face Mistral";
+          default: return "OpenAI GPT-4";
+        }
+      }
+    }
+    
+    // If no keys are configured, do content-based routing with all options
+    return determineModelByContent(query, ["openai", "anthropic", "google", "huggingface"]);
+  };
+  
+  // Determine best model based on query content
+  const determineModelByContent = (query: string, availableProviders: string[]): string => {
+    const lowercaseQuery = query.toLowerCase();
+    
+    // Convert available providers to their model names
+    const availableModels = availableProviders.map(provider => {
+      switch(provider) {
+        case "openai": return "OpenAI GPT-4";
+        case "anthropic": return "Claude 3";
+        case "google": return "Gemini Pro";
+        case "huggingface": return "Hugging Face Mistral";
+        default: return "OpenAI GPT-4";
+      }
+    });
+    
+    // If specific providers aren't available, fall back to different routing logic
+    if (availableModels.length === 0) {
+      return "OpenAI GPT-4"; // Default fallback
+    }
+    
+    // Pattern match based on query content
+    if (
+      (lowercaseQuery.includes("code") || 
+      lowercaseQuery.includes("programming") || 
+      lowercaseQuery.includes("function") || 
+      lowercaseQuery.includes("developer")) && 
+      availableModels.includes("OpenAI GPT-4")
+    ) {
+      return "OpenAI GPT-4"; // Best for code
+    }
+    
+    if (
+      (lowercaseQuery.includes("creative") || 
+      lowercaseQuery.includes("write") || 
+      lowercaseQuery.includes("story") || 
+      lowercaseQuery.includes("essay")) && 
+      availableModels.includes("Claude 3")
+    ) {
+      return "Claude 3"; // Good for creative writing
+    }
+    
+    if (
+      (lowercaseQuery.includes("search") || 
+      lowercaseQuery.includes("find") || 
+      lowercaseQuery.includes("information") || 
+      lowercaseQuery.includes("data")) && 
+      availableModels.includes("Gemini Pro")
+    ) {
+      return "Gemini Pro"; // Good for information retrieval
+    }
+    
+    if (
+      (lowercaseQuery.includes("translate") || 
+      lowercaseQuery.includes("language") || 
+      lowercaseQuery.includes("nlp") || 
+      lowercaseQuery.includes("transformer")) && 
+      availableModels.includes("Hugging Face Mistral")
+    ) {
+      return "Hugging Face Mistral"; // Good for language tasks
+    }
+    
+    // If no specific match found, choose from available models
+    return availableModels[Math.floor(Math.random() * availableModels.length)];
   };
 
   // Handle adding a new API key
@@ -309,10 +412,9 @@ const ChatPage = () => {
     }
   };
 
-  // Get a random model name 
-  const getMockModel = (): string => {
-    const models = ["OpenAI GPT-4", "Claude 3", "Gemini Pro", "Llama 3", "Hugging Face Mistral"];
-    return models[Math.floor(Math.random() * models.length)];
+  // Format timestamp
+  const formatTime = (date: Date): string => {
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
   // Generic response generator that doesn't use predetermined answers
@@ -327,11 +429,6 @@ const ChatPage = () => {
     ];
     
     return genericResponses[Math.floor(Math.random() * genericResponses.length)];
-  };
-
-  // Format timestamp
-  const formatTime = (date: Date): string => {
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
   return (
