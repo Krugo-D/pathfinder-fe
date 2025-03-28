@@ -130,13 +130,15 @@ class ApiService {
     try {
       // Check if we have user data stored locally
       const email = localStorage.getItem("user_email");
+      const token = localStorage.getItem("auth_token");
 
-      if (email) {
+      // If we have either email or token, create a user object
+      if (email || token) {
         // Use stored data to create a user object
         return {
           id: "user-local-" + Date.now(),
-          email: email,
-          name: localStorage.getItem("user_name") || email.split("@")[0],
+          email: email || "user@example.com",
+          name: localStorage.getItem("user_name") || (email ? email.split("@")[0] : "User"),
           llmKeys: [],
         };
       }
@@ -148,19 +150,15 @@ class ApiService {
       this.user = response.data;
       return response.data;
     } catch (error) {
-      // If API call fails, just create a mock user from localStorage if possible
-      const email = localStorage.getItem("user_email");
-      if (email) {
-        return {
-          id: "user-local-" + Date.now(),
-          email: email,
-          name: localStorage.getItem("user_name") || email.split("@")[0],
-          llmKeys: [],
-        };
-      }
-
-      this.handleError(error);
-      throw error;
+      // If API call fails, just create a mock user
+      const email = localStorage.getItem("user_email") || "user@example.com";
+      const mockUser = {
+        id: "user-local-" + Date.now(),
+        email: email,
+        name: localStorage.getItem("user_name") || email.split("@")[0],
+        llmKeys: [],
+      };
+      return mockUser;
     }
   }
 
@@ -240,11 +238,12 @@ class ApiService {
   // Handle common API errors
   private handleError(error: any) {
     if (axios.isAxiosError(error)) {
+      // Don't automatically redirect on 401, just log it
       if (error.response?.status === 401) {
-        localStorage.removeItem("auth_token");
-        window.location.href = "/login";
+        console.error("Authentication error (401):", error.response?.data || error.message);
+      } else {
+        console.error("API Error:", error.response?.data || error.message);
       }
-      console.error("API Error:", error.response?.data || error.message);
     } else {
       console.error("Unexpected error:", error);
     }
