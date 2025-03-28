@@ -2,11 +2,10 @@ import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-    apiService,
-    RouteRequest,
-    RouteResponse,
-    User,
-    UserLLMKey,
+  apiService,
+  RouteRequest,
+  User,
+  UserLLMKey
 } from "../services/api.service";
 
 // Define message type
@@ -22,7 +21,7 @@ const ChatPage = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [useRealApi, setUseRealApi] = useState(false);
+  const [useRealApi, setUseRealApi] = useState(true);
   const [providers, setProviders] = useState<UserLLMKey[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [preferredProvider, setPreferredProvider] = useState<string>("");
@@ -95,6 +94,100 @@ const ChatPage = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // New function to simulate a real response with routing and response steps
+  const simulateMockResponse = async (userInput: string) => {
+    // Step 1: Show "routing" animation - a single message that will be replaced
+    const routingId = "routing-" + Date.now();
+    const routingMessage: Message = {
+      id: routingId,
+      role: "assistant",
+      content: "Analyzing query and routing to best model...",
+      timestamp: new Date(),
+    };
+    setMessages((prev) => [...prev, routingMessage]);
+    
+    // Step 2: Delay to simulate routing analysis
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    
+    // Step 3: Determine the best model based on available keys and query content
+    const selectedModel = determineOptimalModel(userInput);
+    
+    // If using Real API and we have a Hugging Face key, forward the request to the real API
+    if (useRealApi && preferredProvider === "huggingface") {
+      try {
+        // Replace routingMessage with a new message indicating real API call
+        const response = await apiService.routePrompt({
+          prompt: userInput,
+          options: {
+            preferredProvider: "huggingface"
+          }
+        });
+        
+        // Show actual API response
+        const apiResponseMessage: Message = {
+          id: Date.now().toString(),
+          role: "assistant",
+          content: response.result,
+          timestamp: new Date(),
+          model: "Hugging Face Mistral"
+        };
+        
+        // Replace routing message with actual API response
+        setMessages((prev) => prev.filter(m => m.id !== routingId).concat(apiResponseMessage));
+        return;
+      } catch (error) {
+        console.error("Error calling Hugging Face API:", error);
+        // Fall through to mock response if API call fails
+      }
+    }
+    
+    // For mock data or if API call failed, generate a fake response
+    // Wait a bit to simulate processing time
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    
+    // Generate a simple direct response based on the query
+    let response = "";
+    const lowercaseQuery = userInput.toLowerCase();
+    
+    // Simple pattern matching for common questions
+    if (lowercaseQuery.includes("2+2") || lowercaseQuery.match(/what('s| is)?\s+2\s*\+\s*2/)) {
+      response = "4";
+    }
+    else if (lowercaseQuery.match(/(\d+)\s*\+\s*(\d+)/)) {
+      // Extract numbers and add them
+      const match = lowercaseQuery.match(/(\d+)\s*\+\s*(\d+)/);
+      if (match && match[1] && match[2]) {
+        const num1 = parseInt(match[1]);
+        const num2 = parseInt(match[2]);
+        response = (num1 + num2).toString();
+      }
+    }
+    else if (lowercaseQuery.includes("hello") || lowercaseQuery.includes("hi")) {
+      response = "Hello! How can I help you today?";
+    }
+    else if (lowercaseQuery.includes("weather")) {
+      response = "I don't have real-time weather data, but I'd be happy to help with other questions.";
+    }
+    else if (lowercaseQuery.includes("your name")) {
+      response = "I'm an AI assistant powered by " + selectedModel + ".";
+    }
+    else {
+      response = "I'm a simulated AI response for demonstration purposes. In production, this would be a real response from " + selectedModel + ".";
+    }
+    
+    // Create final response message
+    const finalMessage: Message = {
+      id: Date.now().toString(),
+      role: "assistant",
+      content: response,
+      timestamp: new Date(),
+      model: selectedModel,
+    };
+    
+    // Replace routing message with final response
+    setMessages((prev) => prev.filter(m => m.id !== routingId).concat(finalMessage));
+  };
+
   // Handle submitting a message
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,11 +207,21 @@ const ChatPage = () => {
     setIsLoading(true);
 
     try {
-      let response: RouteResponse;
-
+      // Single temporary routing message ID that will be replaced
+      const routingId = "routing-" + Date.now();
+      
       if (useRealApi) {
         // Call the real API
         try {
+          // Show routing message while waiting
+          const routingMessage: Message = {
+            id: routingId,
+            role: "assistant",
+            content: "Analyzing query and selecting best model...",
+            timestamp: new Date(),
+          };
+          setMessages((prev) => [...prev, routingMessage]);
+          
           const request: RouteRequest = {
             prompt: input,
             options: {
@@ -126,30 +229,18 @@ const ChatPage = () => {
             },
           };
           
-          // Show "routing" animation
-          const routingMessage: Message = {
-            id: "routing-" + Date.now(),
-            role: "assistant",
-            content: "Analyzing query and selecting best model...",
-            timestamp: new Date(),
-          };
-          setMessages((prev) => [...prev, routingMessage]);
-          
-          // Artificial delay to simulate routing
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          
-          response = await apiService.routePrompt(request);
+          const response = await apiService.routePrompt(request);
 
           // Replace routing message with actual response
           const assistantMessage: Message = {
-            id: (Date.now() + 1).toString(),
+            id: Date.now().toString(),
             role: "assistant",
             content: response.result,
             timestamp: new Date(),
             model: response.routingData?.selectedModel || response.model,
           };
 
-          setMessages((prev) => prev.filter(m => m.id !== routingMessage.id).concat(assistantMessage));
+          setMessages((prev) => prev.filter(m => m.id !== routingId).concat(assistantMessage));
         } catch (error) {
           console.error("API error, falling back to mock data:", error);
           // Fall back to mock data if the API call fails
@@ -175,58 +266,6 @@ const ChatPage = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  // New function to simulate a real response with routing and response steps
-  const simulateMockResponse = async (userInput: string) => {
-    // Step 1: Show "routing" animation
-    const routingMessage: Message = {
-      id: "routing-" + Date.now(),
-      role: "assistant",
-      content: "Analyzing query and routing to best model...",
-      timestamp: new Date(),
-    };
-    setMessages((prev) => [...prev, routingMessage]);
-    
-    // Step 2: Delay to simulate routing analysis
-    await new Promise(resolve => setTimeout(resolve, 1200));
-    
-    // Step 3: Check for available API keys and determine the best model
-    const selectedModel = determineOptimalModel(userInput);
-    const routedMessage: Message = {
-      id: "routed-" + Date.now(),
-      role: "assistant",
-      content: `Routing to ${selectedModel}...`,
-      timestamp: new Date(),
-    };
-    setMessages((prev) => prev.filter(m => m.id !== routingMessage.id).concat(routedMessage));
-    
-    // Step 4: Delay to simulate processing
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    // Step 5: Show typing animation
-    const typingMessage: Message = {
-      id: "typing-" + Date.now(),
-      role: "assistant",
-      content: "Generating response...",
-      timestamp: new Date(),
-    };
-    setMessages((prev) => prev.filter(m => m.id !== routedMessage.id).concat(typingMessage));
-    
-    // Step 6: Delay to simulate thinking
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    // Step 7: Generate actual response
-    const response = generateGenericResponse(userInput);
-    const finalMessage: Message = {
-      id: Date.now().toString(),
-      role: "assistant",
-      content: response,
-      timestamp: new Date(),
-      model: selectedModel,
-    };
-    
-    setMessages((prev) => prev.filter(m => m.id !== typingMessage.id).concat(finalMessage));
   };
 
   // Determine the optimal model based on available keys and query content
@@ -417,20 +456,6 @@ const ChatPage = () => {
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
-  // Generic response generator that doesn't use predetermined answers
-  const generateGenericResponse = (userInput: string): string => {
-    // For a demo, these are still somewhat scripted but less obviously predetermined
-    const genericResponses = [
-      `I've analyzed your question about "${userInput.substring(0, 30)}${userInput.length > 30 ? '...' : ''}" and generated the most relevant response based on available information.`,
-      `Based on your request, I've synthesized the following answer that best addresses your query.`,
-      `Here's the information you requested, optimized for accuracy and relevance to your specific question.`,
-      `I've processed your query and compiled this response based on the most reliable sources available.`,
-      `After analyzing your question, I've generated this response to provide you with the most helpful information.`
-    ];
-    
-    return genericResponses[Math.floor(Math.random() * genericResponses.length)];
-  };
-
   return (
     <div className="container mx-auto px-4 py-6 max-w-4xl h-full flex flex-col">
       <div className="flex justify-between items-center mb-6">
@@ -477,6 +502,14 @@ const ChatPage = () => {
           Mock Data
         </button>
       </div>
+
+      {/* Preferred Provider Indicator */}
+      {useRealApi && preferredProvider && (
+        <div className="mb-4 text-sm bg-blue-50 text-blue-700 px-3 py-2 rounded-md">
+          <span className="font-medium">Using API Provider:</span> {preferredProvider === "huggingface" ? "Hugging Face" : preferredProvider}
+          {preferredProvider === "huggingface" && " (Mistral)"}
+        </div>
+      )}
 
       {/* LLM Configuration */}
       {useRealApi && (
@@ -667,8 +700,12 @@ const ChatPage = () => {
           </form>
           <p className="mt-2 text-xs text-gray-500">
             {useRealApi
-              ? "Queries are being processed by the Pathfinder API."
-              : "This is a demo using mock data. In production, queries would be processed by the actual Pathfinder API."}
+              ? preferredProvider === "huggingface" 
+                ? "Queries are being sent directly to Hugging Face Mistral API." 
+                : preferredProvider 
+                  ? `Queries are being processed by the ${preferredProvider} API.`
+                  : "Select a preferred provider in the LLM Configuration section above."
+              : "Using mock responses for demonstration. Switch to 'Real API' and add your API key to get actual responses."}
           </p>
         </div>
       </div>
