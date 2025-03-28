@@ -22,7 +22,7 @@ const ChatPage = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [useRealApi, setUseRealApi] = useState(true);
+  const [useRealApi, setUseRealApi] = useState(false);
   const [providers, setProviders] = useState<UserLLMKey[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [preferredProvider, setPreferredProvider] = useState<string>("");
@@ -533,7 +533,7 @@ const ChatPage = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type your message..."
-              className="block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="block w-full rounded-md border border-gray-300 px-4 py-2 shadow-sm focus:border-primary-500 focus:ring-primary-500"
               disabled={isLoading}
             />
             <button
