@@ -21,6 +21,96 @@ interface ExtendedUserLLMKey extends UserLLMKey {
   key?: string; // The actual API key, only stored locally
 }
 
+// Development-only fallback function for when the backend is not running
+// This is only for development purposes and should not be used in production
+const simulateRouterResponse = (prompt: string, preferredProvider?: string): Promise<any> => {
+  return new Promise((resolve) => {
+    // Simulate network latency
+    setTimeout(() => {
+      // Basic routing logic for development testing
+      let model = "OpenAI GPT-4";
+      let reasoning = "Default model for testing";
+      let confidence = 0.8;
+      
+      // Very simple content matching for development
+      const lowercasePrompt = prompt.toLowerCase();
+      
+      if (preferredProvider) {
+        // Honor preferred provider if set
+        switch (preferredProvider) {
+          case "openai":
+            model = "OpenAI GPT-4";
+            reasoning = "User's preferred provider";
+            break;
+          case "anthropic":
+            model = "Claude 3";
+            reasoning = "User's preferred provider";
+            break;
+          case "google":
+            model = "Gemini Pro";
+            reasoning = "User's preferred provider";
+            break;
+          case "huggingface":
+            model = "Hugging Face Mistral";
+            reasoning = "User's preferred provider";
+            break;
+        }
+        confidence = 0.95;
+      } else if (lowercasePrompt.includes("code") || lowercasePrompt.includes("program")) {
+        model = "OpenAI GPT-4";
+        reasoning = "Coding-related query";
+        confidence = 0.92;
+      } else if (lowercasePrompt.includes("creative") || lowercasePrompt.includes("write")) {
+        model = "Claude 3";
+        reasoning = "Creative writing task";
+        confidence = 0.89;
+      } else if (lowercasePrompt.includes("translate") || lowercasePrompt.includes("language")) {
+        model = "Hugging Face Mistral";
+        reasoning = "Language-related task";
+        confidence = 0.87;
+      }
+      
+      // Generate simple response for dev testing
+      let result = "This is a development-mode response when the backend server is not running. ";
+      
+      if (lowercasePrompt.includes("hello") || lowercasePrompt.includes("hi")) {
+        result += "Hello! I'm in development mode right now.";
+      } else if (lowercasePrompt.includes("help")) {
+        result += "I can simulate basic responses, but for full functionality, you need to start the backend server.";
+      } else if (lowercasePrompt.match(/what.*time/i)) {
+        result += `The current time is ${new Date().toLocaleTimeString()}.`;
+      } else if (lowercasePrompt.match(/\d+\s*\+\s*\d+/)) {
+        const match = lowercasePrompt.match(/(\d+)\s*\+\s*(\d+)/);
+        if (match) {
+          const sum = parseInt(match[1]) + parseInt(match[2]);
+          result += `${match[1]} + ${match[2]} = ${sum}`;
+        } else {
+          result += "I can help with math calculations.";
+        }
+      } else {
+        result += "To see real router functionality, please start the Pathfinder backend server.";
+      }
+      
+      // Return a structure similar to the real API response
+      resolve({
+        result: result,
+        model: model,
+        tokens: {
+          prompt: prompt.length / 4, // Very rough approximation
+          completion: result.length / 4,
+          total: (prompt.length + result.length) / 4
+        },
+        cost: 0.0001, // Fake cost
+        routingData: {
+          selectedModel: model,
+          confidence: confidence,
+          reasoning: reasoning
+        }
+      });
+    }, 1500); // Simulate response time
+  });
+};
+
 const ChatPage = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -181,17 +271,101 @@ const ChatPage = () => {
       } catch (error) {
         console.error("Error calling router API:", error);
         
+        // Extract the error message if it's an Error object
+        let errorMsg = "I encountered an error while routing your query. Please check your API configuration or try again.";
+        
+        if (error instanceof Error) {
+          console.error("Error details:", error.message);
+          
+          // Check for common connection errors
+          if (error.message.includes('ECONNREFUSED') || error.message.includes('ERR_CONNECTION_REFUSED')) {
+            errorMsg = "Unable to connect to the Pathfinder server. Is the backend server running?";
+            
+            // If we can't connect to the server, try the development-mode fallback
+            try {
+              console.log("Backend server not available, using development fallback mode");
+              
+              // Show a message about using development mode
+              const fallbackMessage: Message = {
+                id: Date.now().toString(),
+                role: "assistant",
+                content: "Backend server not detected. Switching to development mode with simulated responses.",
+                timestamp: new Date(),
+                model: "Dev Mode"
+              };
+              
+              // Replace routing message with fallback message
+              setMessages((prev) => prev.filter(m => m.id !== routingId).concat(fallbackMessage));
+              
+              // Use our development-mode fallback
+              const devResponse = await simulateRouterResponse(input, preferredProvider);
+              
+              // Show routing explanation for development mode
+              const routingExplanation: Message = {
+                id: "routing-exp-" + Date.now(),
+                role: "assistant",
+                content: `Routed to ${devResponse.model}: ${devResponse.routingData.reasoning} (DEV MODE)`,
+                timestamp: new Date(),
+                model: "Dev Router"
+              };
+              
+              // Show simulated response
+              const simulatedResponse: Message = {
+                id: Date.now().toString(),
+                role: "assistant",
+                content: devResponse.result,
+                timestamp: new Date(),
+                model: devResponse.model + " (DEVELOPMENT MODE)"
+              };
+              
+              // Add both messages
+              setMessages((prev) => [...prev, routingExplanation, simulatedResponse]);
+              
+              // Don't show the error message since we handled it with the fallback
+              return;
+            } catch (fallbackError) {
+              console.error("Error in development fallback mode:", fallbackError);
+              // Continue with the regular error handling
+            }
+          } else if (error.message.includes('timeout')) {
+            errorMsg = "Request to the router timed out. The server might be overloaded.";
+          } else if (error.message.includes('Network Error') || error.message.includes('ERR_NETWORK')) {
+            errorMsg = "Network error connecting to the Pathfinder router. Check your internet connection.";
+          } else if (error.message.includes('401') || error.message.includes('Unauthorized')) {
+            errorMsg = "Authentication error. You may need to log in again.";
+          } else if (error.message.includes('API key')) {
+            errorMsg = "API key error. Ensure you've added a valid API key.";
+          } else {
+            // Use the actual error message for better debugging
+            errorMsg = `Router error: ${error.message}`;
+          }
+        }
+        
         // Show error message but keep it themed like a router response
         const errorMessage: Message = {
           id: Date.now().toString(),
           role: "assistant",
-          content: "I encountered an error while routing your query. Please check your API configuration or try again.",
+          content: errorMsg,
           timestamp: new Date(),
           model: "Routing Error"
         };
         
         // Replace routing message with error
         setMessages((prev) => prev.filter(m => m.id !== routingId).concat(errorMessage));
+        
+        // If we're having connection issues, let's add a warning about server status
+        if (errorMsg.includes("server running") || errorMsg.includes("connect to")) {
+          const serverHelp: Message = {
+            id: "server-help-" + Date.now(),
+            role: "assistant",
+            content: "Make sure the Pathfinder backend server is running. To start it, run: `cd /Users/krugo/Code/pathfinder && npm run start:dev`",
+            timestamp: new Date(),
+            model: "System"
+          };
+          setTimeout(() => {
+            setMessages(prev => [...prev, serverHelp]);
+          }, 1000);
+        }
       }
     } catch (error) {
       console.error("Error processing response:", error);
