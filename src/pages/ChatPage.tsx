@@ -61,8 +61,19 @@ const ChatPage = () => {
           const userProviders = await apiService.getUserProviders();
           setProviders(userProviders);
         } catch (error) {
-          console.error("Error getting providers, using empty array:", error);
-          setProviders([]);
+          console.error("Error getting providers, checking localStorage:", error);
+          // Try to get providers from localStorage
+          const localProviders = localStorage.getItem("user_providers");
+          if (localProviders) {
+            try {
+              setProviders(JSON.parse(localProviders));
+            } catch (e) {
+              console.error("Error parsing providers from localStorage:", e);
+              setProviders([]);
+            }
+          } else {
+            setProviders([]);
+          }
         }
 
         // Set preferred provider if available
@@ -181,7 +192,7 @@ const ChatPage = () => {
       role: "assistant",
       content: response,
       timestamp: new Date(),
-      model: selectedModel,
+      model: useRealApi ? selectedModel : "Mock Response (No API key configured)",
     };
     
     // Replace routing message with final response
@@ -388,16 +399,26 @@ const ChatPage = () => {
       };
       
       // Add it to the local state
-      setProviders([...providers, newKeyObj]);
+      const updatedProviders = [...providers, newKeyObj];
+      setProviders(updatedProviders);
+      
+      // Store in localStorage for persistence
+      localStorage.setItem("user_providers", JSON.stringify(updatedProviders));
       
       // Try the API call but don't fail if it doesn't work
       try {
         await apiService.addLLMKey(newProvider, newKey);
         // Refresh the providers list from API
-        const updatedProviders = await apiService.getUserProviders();
-        setProviders(updatedProviders);
+        const apiProviders = await apiService.getUserProviders();
+        setProviders(apiProviders);
+        localStorage.setItem("user_providers", JSON.stringify(apiProviders));
       } catch (error) {
         console.error("Error with API, but key added to local state:", error);
+      }
+
+      // Set as preferred provider if we don't have one yet
+      if (!preferredProvider) {
+        handleUpdatePreferred(newProvider);
       }
 
       // Reset form
@@ -416,14 +437,19 @@ const ChatPage = () => {
       setIsLoading(true);
       
       // Remove from local state first
-      setProviders(providers.filter(p => p.id !== keyId));
+      const updatedProviders = providers.filter(p => p.id !== keyId);
+      setProviders(updatedProviders);
+      
+      // Update localStorage
+      localStorage.setItem("user_providers", JSON.stringify(updatedProviders));
       
       // Try the API call but don't fail if it doesn't work
       try {
         await apiService.deleteLLMKey(keyId);
         // Refresh the providers list
-        const updatedProviders = await apiService.getUserProviders();
-        setProviders(updatedProviders);
+        const apiProviders = await apiService.getUserProviders();
+        setProviders(apiProviders);
+        localStorage.setItem("user_providers", JSON.stringify(apiProviders));
       } catch (error) {
         console.error("Error with API, but key removed from local state:", error);
       }
@@ -508,6 +534,22 @@ const ChatPage = () => {
         <div className="mb-4 text-sm bg-blue-50 text-blue-700 px-3 py-2 rounded-md">
           <span className="font-medium">Using API Provider:</span> {preferredProvider === "huggingface" ? "Hugging Face" : preferredProvider}
           {preferredProvider === "huggingface" && " (Mistral)"}
+        </div>
+      )}
+
+      {/* Mock Mode Warning */}
+      {!useRealApi && (
+        <div className="mb-4 text-sm bg-yellow-50 text-yellow-700 px-3 py-2 rounded-md">
+          <span className="font-medium">⚠️ Mock Mode:</span> Responses are simulated and not from actual LLMs. 
+          Switch to "Real API" mode and add an API key to get real responses.
+        </div>
+      )}
+
+      {/* No API Key Warning */}
+      {useRealApi && providers.length === 0 && (
+        <div className="mb-4 text-sm bg-orange-50 text-orange-700 px-3 py-2 rounded-md">
+          <span className="font-medium">⚠️ No API Keys:</span> You need to add at least one API key to get real responses.
+          Responses will be simulated until an API key is added.
         </div>
       )}
 
