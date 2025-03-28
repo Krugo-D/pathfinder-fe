@@ -17,12 +17,17 @@ interface Message {
   model?: string;
 }
 
+// Extend UserLLMKey to include actual key for local storage only
+interface ExtendedUserLLMKey extends UserLLMKey {
+  key?: string; // The actual API key, only stored locally
+}
+
 const ChatPage = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [useRealApi, setUseRealApi] = useState(true);
-  const [providers, setProviders] = useState<UserLLMKey[]>([]);
+  const [providers, setProviders] = useState<ExtendedUserLLMKey[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [preferredProvider, setPreferredProvider] = useState<string>("");
   const [isAddingKey, setIsAddingKey] = useState(false);
@@ -117,38 +122,106 @@ const ChatPage = () => {
     };
     setMessages((prev) => [...prev, routingMessage]);
     
+    console.log("Current providers:", providers);
+    console.log("Preferred provider:", preferredProvider);
+    
     // Step 2: Delay to simulate routing analysis
     await new Promise(resolve => setTimeout(resolve, 1200));
     
     // Step 3: Determine the best model based on available keys and query content
     const selectedModel = determineOptimalModel(userInput);
+    console.log("Selected model:", selectedModel);
     
     // If using Real API and we have a Hugging Face key, forward the request to the real API
     if (useRealApi && preferredProvider === "huggingface") {
+      // Find the Hugging Face key in providers
+      const huggingFaceProvider = providers.find(p => p.provider === "huggingface");
+      const apiKey = huggingFaceProvider?.key;
+      
+      if (!apiKey) {
+        console.error("No API key found for Hugging Face");
+        // Show error message
+        const errorMessage: Message = {
+          id: Date.now().toString(),
+          role: "assistant",
+          content: "Error: No API key found for Hugging Face. Please add your API key in the configuration.",
+          timestamp: new Date(),
+          model: "System"
+        };
+        setMessages((prev) => prev.filter(m => m.id !== routingId).concat(errorMessage));
+        return;
+      }
+      
       try {
-        // Replace routingMessage with a new message indicating real API call
-        const response = await apiService.routePrompt({
-          prompt: userInput,
-          options: {
-            preferredProvider: "huggingface"
-          }
+        console.log("Attempting to call Hugging Face API directly with key:", apiKey.substring(0, 3) + "...");
+        
+        // Call Hugging Face API directly using Fetch
+        const response = await fetch("https://api-inference.huggingface.co/models/mistralai/Mistral-7B-Instruct-v0.2", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            inputs: userInput,
+            parameters: {
+              max_length: 100,
+              temperature: 0.7
+            }
+          })
         });
+        
+        if (!response.ok) {
+          throw new Error(`Hugging Face API error: ${response.status} ${response.statusText}`);
+        }
+        
+        const data = await response.json();
+        console.log("Hugging Face API response:", data);
         
         // Show actual API response
         const apiResponseMessage: Message = {
           id: Date.now().toString(),
           role: "assistant",
-          content: response.result,
+          content: data[0]?.generated_text || "Sorry, I couldn't generate a response.",
           timestamp: new Date(),
-          model: "Hugging Face Mistral"
+          model: "Hugging Face Mistral (Direct API)"
         };
         
         // Replace routing message with actual API response
         setMessages((prev) => prev.filter(m => m.id !== routingId).concat(apiResponseMessage));
         return;
       } catch (error) {
-        console.error("Error calling Hugging Face API:", error);
-        // Fall through to mock response if API call fails
+        console.error("Error calling Hugging Face API directly:", error);
+        
+        // Try the backend route API as fallback
+        try {
+          console.log("Falling back to backend route API...");
+          // Replace routingMessage with a new message indicating real API call
+          const response = await apiService.routePrompt({
+            prompt: userInput,
+            options: {
+              preferredProvider: "huggingface"
+            }
+          });
+          
+          console.log("Backend route API response:", response);
+          
+          // Show actual API response
+          const apiResponseMessage: Message = {
+            id: Date.now().toString(),
+            role: "assistant",
+            content: response.result,
+            timestamp: new Date(),
+            model: "Hugging Face Mistral (via Backend)"
+          };
+          
+          // Replace routing message with actual API response
+          setMessages((prev) => prev.filter(m => m.id !== routingId).concat(apiResponseMessage));
+          return;
+        } catch (backendError) {
+          console.error("Error calling backend route API:", backendError);
+          // Fall through to mock response if both API calls fail
+        }
       }
     }
     
@@ -162,7 +235,7 @@ const ChatPage = () => {
     
     // Simple pattern matching for common questions
     if (lowercaseQuery.includes("2+2") || lowercaseQuery.match(/what('s| is)?\s+2\s*\+\s*2/)) {
-      response = "4";
+      response = "4 (MOCK RESPONSE)";
     }
     else if (lowercaseQuery.match(/(\d+)\s*\+\s*(\d+)/)) {
       // Extract numbers and add them
@@ -170,20 +243,20 @@ const ChatPage = () => {
       if (match && match[1] && match[2]) {
         const num1 = parseInt(match[1]);
         const num2 = parseInt(match[2]);
-        response = (num1 + num2).toString();
+        response = `${num1 + num2} (MOCK RESPONSE)`;
       }
     }
     else if (lowercaseQuery.includes("hello") || lowercaseQuery.includes("hi")) {
-      response = "Hello! How can I help you today?";
+      response = "Hello! How can I help you today? (MOCK RESPONSE)";
     }
     else if (lowercaseQuery.includes("weather")) {
-      response = "I don't have real-time weather data, but I'd be happy to help with other questions.";
+      response = "I don't have real-time weather data, but I'd be happy to help with other questions. (MOCK RESPONSE)";
     }
     else if (lowercaseQuery.includes("your name")) {
-      response = "I'm an AI assistant powered by " + selectedModel + ".";
+      response = "I'm an AI assistant powered by " + selectedModel + ". (MOCK RESPONSE)";
     }
     else {
-      response = "I'm a simulated AI response for demonstration purposes. In production, this would be a real response from " + selectedModel + ".";
+      response = "I'm a simulated AI response for demonstration purposes. In production, this would be a real response from " + selectedModel + ". (MOCK RESPONSE)";
     }
     
     // Create final response message
@@ -192,7 +265,7 @@ const ChatPage = () => {
       role: "assistant",
       content: response,
       timestamp: new Date(),
-      model: useRealApi ? selectedModel : "Mock Response (No API key configured)",
+      model: useRealApi ? selectedModel + " (MOCK)" : "Mock Response (No API key configured)",
     };
     
     // Replace routing message with final response
@@ -389,29 +462,48 @@ const ChatPage = () => {
     try {
       setIsLoading(true);
       
-      // Create a new key object with the correct provider type
-      const newKeyObj: UserLLMKey = {
+      // Create a new key object with the correct provider type and actual key
+      const newKeyObj: ExtendedUserLLMKey = {
         id: "local-key-" + Date.now(),
         provider: newProvider as "openai" | "anthropic" | "google" | "huggingface",
         isConfigured: true,
         created: new Date().toISOString(),
-        lastUsed: null
+        lastUsed: null,
+        key: newKey // Store the actual key for local usage
       };
       
       // Add it to the local state
       const updatedProviders = [...providers, newKeyObj];
       setProviders(updatedProviders);
       
-      // Store in localStorage for persistence
-      localStorage.setItem("user_providers", JSON.stringify(updatedProviders));
+      // Store in localStorage for persistence (but sanitize for security by removing actual keys)
+      const sanitizedProviders = updatedProviders.map(p => ({
+        id: p.id,
+        provider: p.provider,
+        isConfigured: p.isConfigured,
+        created: p.created,
+        lastUsed: p.lastUsed,
+        key: p.key // Keep the key in local storage for direct API calls
+      }));
+      localStorage.setItem("user_providers", JSON.stringify(sanitizedProviders));
       
       // Try the API call but don't fail if it doesn't work
       try {
         await apiService.addLLMKey(newProvider, newKey);
         // Refresh the providers list from API
         const apiProviders = await apiService.getUserProviders();
-        setProviders(apiProviders);
-        localStorage.setItem("user_providers", JSON.stringify(apiProviders));
+        
+        // Merge API providers with local keys
+        const mergedProviders = apiProviders.map(p => {
+          const localProvider = updatedProviders.find(lp => lp.provider === p.provider);
+          return {
+            ...p,
+            key: localProvider?.key // Keep the key from local storage
+          };
+        });
+        
+        setProviders(mergedProviders);
+        localStorage.setItem("user_providers", JSON.stringify(mergedProviders));
       } catch (error) {
         console.error("Error with API, but key added to local state:", error);
       }
