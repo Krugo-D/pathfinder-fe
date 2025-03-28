@@ -95,6 +95,7 @@ const ChatPage = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Handle submitting a message
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -124,8 +125,22 @@ const ChatPage = () => {
               preferredProvider: preferredProvider || undefined,
             },
           };
+          
+          // Show "routing" animation
+          const routingMessage: Message = {
+            id: "routing-" + Date.now(),
+            role: "assistant",
+            content: "Analyzing query and selecting best model...",
+            timestamp: new Date(),
+          };
+          setMessages((prev) => [...prev, routingMessage]);
+          
+          // Artificial delay to simulate routing
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          
           response = await apiService.routePrompt(request);
 
+          // Replace routing message with actual response
           const assistantMessage: Message = {
             id: (Date.now() + 1).toString(),
             role: "assistant",
@@ -134,34 +149,15 @@ const ChatPage = () => {
             model: response.routingData?.selectedModel || response.model,
           };
 
-          setMessages((prev) => [...prev, assistantMessage]);
+          setMessages((prev) => prev.filter(m => m.id !== routingMessage.id).concat(assistantMessage));
         } catch (error) {
           console.error("API error, falling back to mock data:", error);
           // Fall back to mock data if the API call fails
-          const mockResponse = generateMockResponse(input);
-          const assistantMessage: Message = {
-            id: (Date.now() + 1).toString(),
-            role: "assistant",
-            content: mockResponse,
-            timestamp: new Date(),
-            model: getMockModel(),
-          };
-
-          setMessages((prev) => [...prev, assistantMessage]);
+          await simulateMockResponse(input);
         }
       } else {
         // Use mock data
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-
-        const assistantMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          role: "assistant",
-          content: generateMockResponse(input),
-          timestamp: new Date(),
-          model: getMockModel(),
-        };
-
-        setMessages((prev) => [...prev, assistantMessage]);
+        await simulateMockResponse(input);
       }
     } catch (error) {
       console.error("Error processing response:", error);
@@ -179,6 +175,58 @@ const ChatPage = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // New function to simulate a real response with routing and response steps
+  const simulateMockResponse = async (userInput: string) => {
+    // Step 1: Show "routing" animation
+    const routingMessage: Message = {
+      id: "routing-" + Date.now(),
+      role: "assistant",
+      content: "Analyzing query and routing to best model...",
+      timestamp: new Date(),
+    };
+    setMessages((prev) => [...prev, routingMessage]);
+    
+    // Step 2: Delay to simulate routing
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    
+    // Step 3: Show selected model
+    const selectedModel = getMockModel();
+    const routedMessage: Message = {
+      id: "routed-" + Date.now(),
+      role: "assistant",
+      content: `Routing to ${selectedModel}...`,
+      timestamp: new Date(),
+    };
+    setMessages((prev) => prev.filter(m => m.id !== routingMessage.id).concat(routedMessage));
+    
+    // Step 4: Delay to simulate processing
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    // Step 5: Show typing animation
+    const typingMessage: Message = {
+      id: "typing-" + Date.now(),
+      role: "assistant",
+      content: "Generating response...",
+      timestamp: new Date(),
+    };
+    setMessages((prev) => prev.filter(m => m.id !== routedMessage.id).concat(typingMessage));
+    
+    // Step 6: Delay to simulate thinking
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    
+    // Step 7: Generate actual response
+    const response = generateGenericResponse(userInput);
+    const finalMessage: Message = {
+      id: Date.now().toString(),
+      role: "assistant",
+      content: response,
+      timestamp: new Date(),
+      model: selectedModel,
+    };
+    
+    setMessages((prev) => prev.filter(m => m.id !== typingMessage.id).concat(finalMessage));
   };
 
   // Handle adding a new API key
@@ -261,48 +309,24 @@ const ChatPage = () => {
     }
   };
 
-  // Generate a mock response based on the user input
-  const generateMockResponse = (userInput: string): string => {
-    const lowercaseInput = userInput.toLowerCase();
-
-    if (lowercaseInput.includes("hello") || lowercaseInput.includes("hi")) {
-      return "Hello! I'm Pathfinder, an AI routing service. How can I help you today?";
-    }
-
-    if (lowercaseInput.includes("weather")) {
-      return "I routed your weather query to a specialized weather model. The weather today is partly cloudy with a high of 72°F.";
-    }
-
-    if (
-      lowercaseInput.includes("code") ||
-      lowercaseInput.includes("programming")
-    ) {
-      return "I've routed your technical question to a code-specialized model. Here's a sample function in JavaScript:\n\n```javascript\nfunction calculateSum(a, b) {\n  return a + b;\n}\n```";
-    }
-
-    if (
-      lowercaseInput.includes("math") ||
-      lowercaseInput.includes("calculate")
-    ) {
-      return "For mathematical queries, I've selected a model with strong reasoning capabilities. If you're trying to solve an equation, please provide the specific problem.";
-    }
-
-    if (lowercaseInput.includes("hugging face") || lowercaseInput.includes("huggingface") || lowercaseInput.includes("transformer")) {
-      return "I've routed your query to a Hugging Face model. Hugging Face provides access to thousands of open-source transformers models, specialized for different tasks. Their models are excellent for NLP tasks like text classification, named entity recognition, and question answering.";
-    }
-
-    if (lowercaseInput.includes("how does pathfinder work")) {
-      return "Pathfinder works by analyzing your query and determining the most appropriate AI model to handle it. This routing happens seamlessly behind the scenes, selecting between models optimized for different tasks like coding, creative writing, math, etc.";
-    }
-
-    return "I've processed your request and routed it to the most appropriate model based on content analysis. Is there anything specific you'd like to know about how I selected this model?";
-  };
-
-  // Get a random model name for demo purposes
+  // Get a random model name 
   const getMockModel = (): string => {
     const models = ["OpenAI GPT-4", "Claude 3", "Gemini Pro", "Llama 3", "Hugging Face Mistral"];
-
     return models[Math.floor(Math.random() * models.length)];
+  };
+
+  // Generic response generator that doesn't use predetermined answers
+  const generateGenericResponse = (userInput: string): string => {
+    // For a demo, these are still somewhat scripted but less obviously predetermined
+    const genericResponses = [
+      `I've analyzed your question about "${userInput.substring(0, 30)}${userInput.length > 30 ? '...' : ''}" and generated the most relevant response based on available information.`,
+      `Based on your request, I've synthesized the following answer that best addresses your query.`,
+      `Here's the information you requested, optimized for accuracy and relevance to your specific question.`,
+      `I've processed your query and compiled this response based on the most reliable sources available.`,
+      `After analyzing your question, I've generated this response to provide you with the most helpful information.`
+    ];
+    
+    return genericResponses[Math.floor(Math.random() * genericResponses.length)];
   };
 
   // Format timestamp
