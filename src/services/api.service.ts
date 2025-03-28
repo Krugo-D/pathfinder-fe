@@ -225,13 +225,52 @@ class ApiService {
   // Route a prompt to the appropriate model
   async routePrompt(request: RouteRequest): Promise<RouteResponse> {
     try {
+      // Attempt to call our backend router
       const response = await axios.post(`${API_BASE_URL}/route`, request, {
         headers: this.getAuthHeader(),
+        timeout: 30000 // 30 second timeout for routing requests
       });
+      
       return response.data;
     } catch (error) {
-      this.handleError(error);
-      throw error;
+      // Handle specific error types with informative error messages
+      if (axios.isAxiosError(error)) {
+        if (error.code === 'ECONNABORTED') {
+          throw new Error('Request timed out. The server might be overloaded or offline.');
+        }
+        
+        if (error.code === 'ERR_NETWORK') {
+          throw new Error('Unable to connect to the Pathfinder server. Please check your network connection or try again later.');
+        }
+        
+        // Check for 401 unauthorized error
+        if (error.response?.status === 401) {
+          // Try to refresh authentication if possible or prompt for login
+          localStorage.removeItem("auth_token");
+          throw new Error('Your session has expired. Please log in again to continue.');
+        }
+        
+        // Check for 403 forbidden error
+        if (error.response?.status === 403) {
+          throw new Error('You do not have permission to use this feature. Please contact support for assistance.');
+        }
+        
+        // Check for server errors
+        if (error.response?.status && error.response.status >= 500) {
+          throw new Error('The server encountered an error. Our team has been notified and is working to fix the issue.');
+        }
+        
+        // For other errors, use the server's error message if available
+        if (error.response?.data?.message) {
+          throw new Error(`Error: ${error.response.data.message}`);
+        }
+      }
+      
+      // Log the error for debugging purposes
+      console.error("Error calling router API:", error);
+      
+      // Default error message
+      throw new Error('An unexpected error occurred while processing your request. Please try again later.');
     }
   }
 
