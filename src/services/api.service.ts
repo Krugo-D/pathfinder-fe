@@ -33,7 +33,7 @@ export interface RouteResponse {
 
 export interface UserLLMKey {
   id: string;
-  provider: "openai" | "anthropic" | "google";
+  provider: "openai" | "anthropic" | "google" | "huggingface";
   isConfigured: boolean;
   created: string;
   lastUsed: string | null;

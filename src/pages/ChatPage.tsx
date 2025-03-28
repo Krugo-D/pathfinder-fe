@@ -191,7 +191,7 @@ const ChatPage = () => {
       // Create a new key object with the correct provider type
       const newKeyObj: UserLLMKey = {
         id: "local-key-" + Date.now(),
-        provider: newProvider as "openai" | "anthropic" | "google",
+        provider: newProvider as "openai" | "anthropic" | "google" | "huggingface",
         isConfigured: true,
         created: new Date().toISOString(),
         lastUsed: null
@@ -287,6 +287,10 @@ const ChatPage = () => {
       return "For mathematical queries, I've selected a model with strong reasoning capabilities. If you're trying to solve an equation, please provide the specific problem.";
     }
 
+    if (lowercaseInput.includes("hugging face") || lowercaseInput.includes("huggingface") || lowercaseInput.includes("transformer")) {
+      return "I've routed your query to a Hugging Face model. Hugging Face provides access to thousands of open-source transformers models, specialized for different tasks. Their models are excellent for NLP tasks like text classification, named entity recognition, and question answering.";
+    }
+
     if (lowercaseInput.includes("how does pathfinder work")) {
       return "Pathfinder works by analyzing your query and determining the most appropriate AI model to handle it. This routing happens seamlessly behind the scenes, selecting between models optimized for different tasks like coding, creative writing, math, etc.";
     }
@@ -296,7 +300,7 @@ const ChatPage = () => {
 
   // Get a random model name for demo purposes
   const getMockModel = (): string => {
-    const models = ["OpenAI GPT-4", "Claude 3", "Gemini Pro", "Llama 3"];
+    const models = ["OpenAI GPT-4", "Claude 3", "Gemini Pro", "Llama 3", "Hugging Face Mistral"];
 
     return models[Math.floor(Math.random() * models.length)];
   };
@@ -383,6 +387,7 @@ const ChatPage = () => {
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
                     <option value="google">Google</option>
+                    <option value="huggingface">Hugging Face</option>
                   </select>
                 </div>
                 <div>
