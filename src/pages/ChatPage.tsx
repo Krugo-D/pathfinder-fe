@@ -358,7 +358,7 @@ const ChatPage = () => {
           const serverHelp: Message = {
             id: "server-help-" + Date.now(),
             role: "assistant",
-            content: "Make sure the Pathfinder backend server is running. To start it, run: `cd /Users/krugo/Code/pathfinder && npm run start:dev`",
+            content: "Make sure the Pathfinder backend server is running. To start it, run: `cd pathfinder && npm run start:dev`",
             timestamp: new Date(),
             model: "System"
           };

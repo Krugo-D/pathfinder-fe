@@ -49,3 +49,5 @@ dist/
 build/
 out/
 .next/ 
+# Local environment
+.env

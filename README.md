@@ -1,5 +1,7 @@
 # Pathfinder Frontend
 
+> Side project from March 2025. A prototype, not maintained. The API lives in [pathfinder](https://github.com/Krugo-D/pathfinder).
+
 Pathfinder is an AI router platform that provides intelligent routing of prompts to different models based on content, cost optimization, and performance requirements.
 
 ## Features
